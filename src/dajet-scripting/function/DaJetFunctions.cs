@@ -18,6 +18,7 @@ namespace DaJet.Scripting
                 new KeyValuePair<string, Function>(nameof(ENTITY), new ENTITY()),
                 new KeyValuePair<string, Function>(nameof(NOW), new NOW()),
                 new KeyValuePair<string, Function>(nameof(UTC), new UTC()),
+                new KeyValuePair<string, Function>(nameof(ROW_COUNT), new ROW_COUNT()),
                 new KeyValuePair<string, Function>(nameof(ERROR_MESSAGE), new ERROR_MESSAGE()),
                 new KeyValuePair<string, Function>(nameof(DATESTART), new DATESTART()),
                 new KeyValuePair<string, Function>(nameof(DATEEND), new DATEEND()),

@@ -56,6 +56,8 @@ namespace DaJet.Scripting
         }
         private void SetOutputValue(in List<DataObject> table)
         {
+            _context.SetValue("@@ROW_COUNT", table.Count);
+
             if (_outputType.IsUndefined)
             {
                 return;

@@ -201,6 +201,11 @@ namespace DaJet.Scripting
 			
             declare.Type = datatype(out string schema);
 
+            if (declare.IsPublic && declare.Type.IsArray && declare.Type.IsUnion)
+            {
+                throw new FormatException("[DECLARE] Variable of type 'array(union)' is not supported.");
+            }
+
             declare.Schema = schema; // user-defined object type
 
 			if (Match(Token.Equals))

@@ -32,6 +32,7 @@ namespace DaJet.Scripting
             else if (node.Name == nameof(ENTITY)) { return ENTITY(in context, in node); }
             else if (node.Name == nameof(NOW)) { return NOW(in context, in node); }
             else if (node.Name == nameof(UTC)) { return UTC(in context, in node); }
+            else if (node.Name == nameof(ROW_COUNT)) { return ROW_COUNT(in context, in node); }
             else if (node.Name == nameof(ERROR_MESSAGE)) { return ERROR_MESSAGE(in context, in node); }
             else if (node.Name == nameof(DATESTART)) { return DATESTART(in context, in node); }
             else if (node.Name == nameof(DATEEND)) { return DATEEND(in context, in node); }
@@ -442,6 +443,11 @@ namespace DaJet.Scripting
             }
 
             return new Entity(code, uuid);
+        }
+
+        private static int ROW_COUNT(in ExpressionInterpreter context, in FunctionExpression node)
+        {
+            return (int)context.Evaluate(new VariableReference() { Identifier = "@@ROW_COUNT" });
         }
     }
 }

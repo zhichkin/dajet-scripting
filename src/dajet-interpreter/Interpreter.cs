@@ -25,6 +25,7 @@ namespace DaJet.Scripting
 
             _script = script;
 
+            _data.Add("@@ROW_COUNT", 0);
             _data.Add("@@ERROR_MESSAGE", string.Empty);
 
             _context = new ExpressionInterpreter(in _data);
