@@ -1,10 +1,10 @@
 
 PRIVATE @Таблица array
 
-DECLARE @НачалоПериода datetime  = '2026-06-01T00:00:00'
-DECLARE @КонецПериода  datetime  = '2026-06-30T23:59:59'
+DECLARE @НачалоПериода datetime  = '2026-08-01 00:00:00'
+DECLARE @КонецПериода  datetime  = '2026-08-01 23:59:59'
 
-USE 'MS_TEST'
+USE 'PG_TEST'
 
   SELECT Номенклатура, Партия, Количество, Признак
        , ВидДвижения = CASE WHEN ВидДвижения = 0 THEN 'Приход' ELSE 'Расход' END

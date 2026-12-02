@@ -25,4 +25,12 @@ DECLARE @array_string array(string) = ['aaa','bbb','ccc']
 -- DECLARE @str_bin   binary = '0xDEADBEEF'
 -- DECLARE @str_int64 integer(8) = '9876543210'
 
+DECLARE @union_default  union
+DECLARE @union_boolean  union = TRUE
+DECLARE @union_decimal  union = 1.00
+DECLARE @union_integer  union = 1
+DECLARE @union_datetime union = '2026-08-01 00:00:00'
+DECLARE @union_string   union = 'Union string'
+DECLARE @union_entity   union = {111:11111111-2222-3333-4444-555555555555}
+
 RETURN 'SUCCESS'

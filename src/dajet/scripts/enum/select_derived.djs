@@ -1,7 +1,7 @@
 
 PRIVATE @Таблица array
 
-USE 'MS_TEST'
+USE 'PG_TEST'
 
   WITH Вид AS
   (
@@ -16,5 +16,8 @@ USE 'MS_TEST'
    WHERE NOT Партия IS Перечисление.ВидНоменклатуры
    ORDER BY Количество DESC
 END
+
+-- Derived enumeration value throws exception (not implemented):
+-- [TRANSPILER] [ComparisonOperatorTransformer] Unable to compare [Column: Остатки.Признак] and [Column: Вид.Товар]
 
 RETURN @Таблица

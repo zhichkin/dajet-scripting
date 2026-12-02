@@ -52,7 +52,7 @@ namespace DaJet.Host
 
             //StopRunningHost();
 
-            _ = _host.RunAsync("select/row_count.djs").ContinueWith(ShowAsyncResult);
+            _ = _host.RunAsync("enum/test.djs").ContinueWith(ShowAsyncResult);
 
             //Task<object> task = _host.RunAsync("flow_control/try-finally-cancel.djs");
             //try
@@ -188,6 +188,8 @@ namespace DaJet.Host
             parameters.SetValue("array_string", new List<string>() { "aaa", "bbb", "ccc" });
             //parameters.SetValue("string_to_array", "abc");
             //parameters.SetValue("array_to_string", new List<string>() { "abc" });
+            parameters.SetValue("union_boolean", new Union.CaseBoolean(true)); // throws error !
+            //parameters.SetValue("union_boolean", true); // does not throw error
 
             _ = _host.RunAsync("declare/parameters.djs", in parameters).ContinueWith(ShowAsyncResult);
 

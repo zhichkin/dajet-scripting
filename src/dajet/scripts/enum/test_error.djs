@@ -1,11 +1,12 @@
 
 PRIVATE @Таблица array
 
-USE 'MS_TEST'
+USE 'PG_TEST'
 
-  SELECT Товар
+  SELECT Ссылка, Порядок --Товар
     INTO @Таблица
     FROM Перечисление.ВидНоменклатуры
+   ORDER BY Порядок ASC
 END
 
 -- Incorrect syntax near the keyword 'FROM'.
