@@ -329,5 +329,90 @@ namespace DaJet.Scripting.Model
         {
             return GetFirstColumnExpression(union.Expression1);
         }
+
+        public List<T> GetStatements<T>() where T : SyntaxNode
+        {
+            List<T> statements = new();
+
+            if (this is T statement)
+            {
+                statements.Add(statement);
+            }
+
+            Extract(this, in statements);
+
+            return statements;
+        }
+        private static void Extract<T>(in SyntaxNode node, in List<T> statements) where T : SyntaxNode
+        {
+            if (node is Script script) { Extract(in script, in statements); }
+            else if (node is StatementBlock block) { Extract(in block, in statements); }
+            else if (node is IfStatement _if) { Extract(in _if, in statements); }
+            else if (node is ForStatement _for) { Extract(in _for, in statements); }
+            else if (node is WhileStatement _while) { Extract(in _while, in statements); }
+            else if (node is TryStatement _try) { Extract(in _try, in statements); }
+            else if (node is UseStatement use) { Extract(in use, in statements); }
+            else if (node is SelectStatement select) { Extract(in select, in statements); }
+            else if (node is ConsumeStatement consume) { Extract(in consume, in statements); }
+        }
+        private static void Extract<T>(in Script node, in List<T> statements) where T : SyntaxNode
+        {
+            Extract(node.Statements, in statements);
+        }
+        private static void Extract<T>(in StatementBlock block, in List<T> statements) where T : SyntaxNode
+        {
+            foreach (SyntaxNode node in block)
+            {
+                if (node is T statement)
+                {
+                    statements.Add(statement);
+                }
+
+                Extract(in node, in statements);
+            }
+        }
+        private static void Extract<T>(in IfStatement node, in List<T> statements) where T : SyntaxNode
+        {
+            Extract(node.THEN, in statements);
+
+            if (node.ELSE is not null)
+            {
+                Extract(node.ELSE, in statements);
+            }
+        }
+        private static void Extract<T>(in ForStatement node, in List<T> statements) where T : SyntaxNode
+        {
+            Extract(node.Statements, in statements);
+        }
+        private static void Extract<T>(in WhileStatement node, in List<T> statements) where T : SyntaxNode
+        {
+            Extract(node.Statements, in statements);
+        }
+        private static void Extract<T>(in TryStatement node, in List<T> statements) where T : SyntaxNode
+        {
+            Extract(node.TRY, in statements);
+
+            if (node.CATCH is not null) { Extract(node.CATCH, in statements); }
+
+            if (node.FINALLY is not null) { Extract(node.FINALLY, in statements); }
+        }
+        private static void Extract<T>(in UseStatement use, in List<T> statements) where T : SyntaxNode
+        {
+            Extract(use.Statements, in statements);
+        }
+        private static void Extract<T>(in SelectStatement select, in List<T> statements) where T : SyntaxNode
+        {
+            if (select.IsStream)
+            {
+                Extract(select.Statements, in statements);
+            }
+        }
+        private static void Extract<T>(in ConsumeStatement consume, in List<T> statements) where T : SyntaxNode
+        {
+            if (consume.Statements is not null)
+            {
+                Extract(consume.Statements, in statements);
+            }
+        }
     }
 }

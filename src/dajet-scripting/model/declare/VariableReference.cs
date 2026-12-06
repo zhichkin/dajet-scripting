@@ -7,7 +7,7 @@
         public DeclareStatement Binding { get; set; }
         public override string ToString()
         {
-            return $"[{Token}: {Identifier}]";
+            return Identifier;
         }
     }
 }

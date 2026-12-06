@@ -1,7 +1,10 @@
 ﻿using DaJet.Data;
 using DaJet.Json;
 using DaJet.Metadata;
+using DaJet.Scripting;
+using DaJet.Scripting.Model;
 using DaJet.TypeSystem;
+using System.Data.Common;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -42,6 +45,8 @@ namespace DaJet.Host
 
             //TestInputParameters();
 
+            TranspileScript("transpile/test.djs");
+
             //DataObject parameters = new();
             //parameters.SetValue("Отправитель", "PG_TEST");
             //parameters.SetValue("Получатель",  "MS_TEST");
@@ -52,7 +57,7 @@ namespace DaJet.Host
 
             //StopRunningHost();
 
-            _ = _host.RunAsync("enum/test.djs").ContinueWith(ShowAsyncResult);
+            //_ = _host.RunAsync("enum/test.djs").ContinueWith(ShowAsyncResult);
 
             //Task<object> task = _host.RunAsync("flow_control/try-finally-cancel.djs");
             //try
@@ -194,6 +199,82 @@ namespace DaJet.Host
             _ = _host.RunAsync("declare/parameters.djs", in parameters).ContinueWith(ShowAsyncResult);
 
             //_ = _host.RunAsync("declare/parameters.djs").ContinueWith(ShowAsyncResult);
+        }
+
+        private static void TranspileScript(in string scriptPath)
+        {
+            DataObject parameters = new();
+            parameters.SetValue("database", "MS_TEST");
+            parameters.SetValue("boolean", true);
+            parameters.SetValue("decimal", 1.23M);
+            parameters.SetValue("integer", 123);
+            parameters.SetValue("datetime", new DateTime(2026, 8, 1, 12, 34, 56));
+            parameters.SetValue("string", "Это текст");
+            parameters.SetValue("binary", new byte[] { 0x00, 0x00, 0x00, 0x01 });
+            parameters.SetValue("uuid", new Guid("11112222-3333-4444-5555-666677778888"));
+            parameters.SetValue("entity", new Entity(111, new Guid("22222222-3333-4444-5555-666677778888")));
+            parameters.SetValue("array", new List<string>() { "a", "b", "c" });
+
+            if (!_host.TryGetOrCreate(in scriptPath, in parameters, out Script script, out string error))
+            {
+                Console.WriteLine(error); return;
+            }
+
+            QueryContext query = new(in parameters);
+
+            List<SqlStatement> statements = script.GetStatements<SqlStatement>();
+
+            foreach (SqlStatement statement in statements)
+            {
+                Console.WriteLine($"USE: {statement.Use?.Source} {statement.Dialect}");
+
+                if (!query.TryPrepare(in statement, out DbCommand command, out error))
+                {
+                    Console.WriteLine($"ERROR: {error}");
+                }
+
+                Console.WriteLine($"SQL: {command.CommandText}");
+
+                int count = 0;
+                SyntaxNode input = null;
+                
+                foreach (DbParameter parameter in command.Parameters)
+                {
+                    if (count < statement.Input.Count)
+                    {
+                        input = statement.Input[count];
+                    }
+
+                    count++;
+                    
+                    if (statement.Dialect == DataSourceType.SqlServer)
+                    {
+                        if (parameter.DbType == System.Data.DbType.Binary)
+                        {
+                            string hex = Convert.ToHexString(parameter.Value as byte[]);
+                            Console.WriteLine($"- {parameter.ParameterName} {{{input}}} [{parameter.DbType}] 0x{hex}");
+                        }
+                        else
+                        {
+                            Console.WriteLine($"- {parameter.ParameterName} {{{input}}} [{parameter.DbType}] {parameter.Value}");
+                        }
+                    }
+                    else // DataSourceType.PostgreSql
+                    {
+                        if (parameter.DbType == System.Data.DbType.Binary)
+                        {
+                            string hex = Convert.ToHexString(parameter.Value as byte[]);
+                            Console.WriteLine($"- ${count} {{{input}}} [{parameter.DbType}] 0x{hex}");
+                        }
+                        else
+                        {
+                            Console.WriteLine($"- ${count} {{{input}}} [{parameter.DbType}] {parameter.Value}");
+                        }
+                    }
+                }
+
+                Console.WriteLine("---");
+            }
         }
     }
 }

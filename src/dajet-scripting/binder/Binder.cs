@@ -374,6 +374,13 @@ namespace DaJet.Scripting
         {
             _scope = _scope.OpenScope(node);
 
+            Scope scope = _scope.Ancestor<UseStatement>();
+
+            if (scope is not null && scope.Owner is UseStatement use)
+            {
+                node.Use = use;
+            }
+
             if (node.CommonTables is not null)
             {
                 Bind(node.CommonTables);
@@ -1097,6 +1104,7 @@ namespace DaJet.Scripting
 
             if (scope is not null && scope.Owner is UseStatement use)
             {
+                node.Use = use;
                 node.YearOffset = _schema.GetYearOffset(use.Source);
             }
 
@@ -1131,6 +1139,13 @@ namespace DaJet.Scripting
             if (node.IsDatabaseSource)
             {
                 _scope = _scope.OpenScope(node);
+
+                Scope scope = _scope.Ancestor<UseStatement>();
+
+                if (scope is not null && scope.Owner is UseStatement use)
+                {
+                    node.Use = use;
+                }
 
                 if (node.From is not null) { Bind(node.From); }
 

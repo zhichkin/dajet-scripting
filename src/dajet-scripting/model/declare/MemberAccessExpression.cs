@@ -7,7 +7,7 @@
         public DeclareStatement Binding { get; set; } // DECLARE @variable object
         public override string ToString()
         {
-            return $"[{Token}: {Identifier}]";
+            return Identifier;
         }
         public string GetVariableName()
         {

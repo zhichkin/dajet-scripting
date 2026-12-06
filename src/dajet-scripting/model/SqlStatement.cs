@@ -5,6 +5,7 @@ namespace DaJet.Scripting.Model
 {
     public abstract class SqlStatement : SyntaxNode
     {
+        public UseStatement Use { get; set; }
         public DataSourceType Dialect { get; set; } // SqlServer | PostgreSQL
         public int YearOffset { get; set; }
         public string Sql { get; set; }
