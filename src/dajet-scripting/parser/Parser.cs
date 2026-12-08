@@ -2160,8 +2160,7 @@ namespace DaJet.Scripting
             {
                 return new ColumnExpression()
                 {
-                    Expression = new StarExpression(),
-                    Alias = alias()
+                    Expression = new StarExpression()
                 };
             }
 
@@ -2273,11 +2272,35 @@ namespace DaJet.Scripting
 
             bool expect_close = Match(Token.OpenRoundBracket);
 
-            TopClause clause = new() { Expression = expression() };
+            TopClause clause = new();
+
+            if (Match(Token.Number) && scalar() is ScalarExpression _scalar && _scalar.Token == Token.Integer)
+            {
+                clause.Expression = _scalar;
+            }
+            else if (Match(Token.Variable) && variable() is VariableReference _variable)
+            {
+                DeclareStatement declare = _script.GetVariableByName(_variable.Identifier);
+
+                if (declare is null)
+                {
+                    throw new FormatException($"[TOP] variable {_variable.Identifier} is not declared.");
+                }
+                else if (declare.Type.IsArray || !declare.Type.IsInteger)
+                {
+                    throw new FormatException($"[TOP] variable {_variable.Identifier} must be of type integer.");
+                }
+
+                clause.Expression = _variable;
+            }
+            else
+            {
+                throw new FormatException("[TOP] integer value or variable expression expected.");
+            }
 
             if (expect_close && !Match(Token.CloseRoundBracket))
             {
-                throw new FormatException("TOP clause: close round bracket expected.");
+                throw new FormatException("[TOP] close round bracket expected.");
             }
 
             return clause;

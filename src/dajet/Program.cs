@@ -45,7 +45,7 @@ namespace DaJet.Host
 
             //TestInputParameters();
 
-            TranspileScript("transpile/test.djs");
+            //TranspileScript("transpile/test.djs");
 
             //DataObject parameters = new();
             //parameters.SetValue("Отправитель", "PG_TEST");
@@ -57,7 +57,7 @@ namespace DaJet.Host
 
             //StopRunningHost();
 
-            //_ = _host.RunAsync("enum/test.djs").ContinueWith(ShowAsyncResult);
+            _ = _host.RunAsync("select/star/simple.djs").ContinueWith(ShowAsyncResult);
 
             //Task<object> task = _host.RunAsync("flow_control/try-finally-cancel.djs");
             //try

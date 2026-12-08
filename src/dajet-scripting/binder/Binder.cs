@@ -137,7 +137,6 @@ namespace DaJet.Scripting
             else if (node is OrderClause order_by) { Bind(in order_by); }
             else if (node is OrderExpression order_expression) { Bind(in order_expression); }
 
-            else if (node is StarExpression star) { Bind(in star); }
             else if (node is ColumnExpression column) { Bind(in column); }
             else if (node is ColumnReference reference) { Bind(in reference); }
 
@@ -480,7 +479,9 @@ namespace DaJet.Scripting
             if (node.Group is not null) { Bind(node.Group); }
             if (node.Having is not null) { Bind(node.Having); }
             if (node.Into is not null) { Bind(node.Into.Value); }
-            
+
+            TransformStarColumns(in node);
+
             ColumnExpression column;
             List<ColumnExpression> columns = node.Columns;
             int count = columns.Count;
@@ -651,7 +652,6 @@ namespace DaJet.Scripting
                 }
             }
         }
-
         #endregion
 
         #region "SELECT CLAUSES"
@@ -718,9 +718,18 @@ namespace DaJet.Scripting
         }
         private void Bind(in FunctionExpression node)
         {
-            for (int i = 0; i < node.Parameters.Count; i++)
+            SyntaxNode parameter;
+
+            if (node.Parameters is not null)
             {
-                Bind(node.Parameters[i]);
+                int count = node.Parameters.Count;
+
+                for (int i = 0; i < count; i++)
+                {
+                    parameter = node.Parameters[i];
+
+                    Bind(in parameter);
+                }
             }
 
             if (node.Over is not null)
@@ -769,10 +778,6 @@ namespace DaJet.Scripting
         #endregion
 
         #region "COLUMN BINDING"
-        private void Bind(in StarExpression node)
-        {
-            /* TODO: implement transformer into column expressions */
-        }
         private void Bind(in ColumnExpression node)
         {
             Bind(node.Expression);
@@ -1198,6 +1203,7 @@ namespace DaJet.Scripting
         }
         #endregion
 
+        #region "ALGORITHMIC STATEMENTS"
         private void Bind(in IfStatement node)
         {
             Bind(node.IF);
@@ -1311,6 +1317,89 @@ namespace DaJet.Scripting
             {
                 RegisterBindingError(node.Token, "THROW expression must evaluate to string type");
             }
+        }
+        #endregion
+
+        private void TransformStarColumns(in SelectExpression select)
+        {
+            ColumnExpression column;
+            List<ColumnExpression> columns = select.Columns;
+
+            int index = -1;
+
+            for (int i = 0; i < columns.Count; i++)
+            {
+                column = columns[i];
+
+                if (column.Expression is StarExpression star)
+                {
+                    index = i;
+                }
+                //else if (column.Expression is ColumnReference reference)
+                //{
+                //    if (reference.ColumnName.Equals("*", StringComparison.InvariantCulture))
+                //    {
+                //        index = i;
+                //    }
+                //}
+            }
+
+            if (index < 0) { return; }
+
+            List<ColumnExpression> stars = new();
+
+            Dictionary<string, object> tables = _scope.GetStarTables(); // table aliases ?
+
+            foreach (var item in tables)
+            {
+                string alias = item.Key;
+                object table = item.Value;
+
+                _ = _scope.TryGetTableByAlias(in alias, out object test);
+
+                if (table is EntityDefinition entity)
+                {
+                    foreach (PropertyDefinition property in entity.Properties)
+                    {
+                        ColumnReference reference = new()
+                        {
+                            Identifier = property.Name //, Binding = property
+                        };
+
+                        ColumnExpression expression = new()
+                        {
+                            //Source = property,
+                            //Alias = property.Name,
+                            Expression = reference
+                        };
+
+                        // Для нормальных колонок устанавливается парсером: see Parser.column()
+                        reference.Parent = expression; // Нужно для доступа к Alias при генерации SQL
+
+                        stars.Add(expression);
+                    }
+                }
+                else if (table is TableExpression derived)
+                {
+                    //BindColumn(in derived, in identifier, in column);
+                }
+                else if (table is CommonTableExpression common)
+                {
+                    //BindColumn(in common, in identifier, in column);
+                }
+                else if (table is TableVariableExpression variable)
+                {
+                    // not supported
+                }
+                else if (table is TemporaryTableExpression temporary)
+                {
+                    // not supported
+                }
+            }
+
+            select.Columns.RemoveAt(index);
+
+            select.Columns.InsertRange(index, stars);
         }
     }
 }

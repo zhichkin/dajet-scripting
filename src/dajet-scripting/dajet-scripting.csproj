@@ -20,8 +20,4 @@
     <PackageReference Include="DaJet.Metadata" Version="5.1.9" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="transformer\" />
-  </ItemGroup>
-
 </Project>
