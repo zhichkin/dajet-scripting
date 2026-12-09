@@ -84,6 +84,10 @@ namespace DaJet.Scripting
         {
             _errors.Add($"Duplicate SELECT column alias [{table.Name}: {alias}]");
         }
+        private void DuplicateStarColumnError(string alias)
+        {
+            _errors.Add($"Duplicate star column alias [{alias}]");
+        }
         private void ColumnAliasIsNotDefinedError()
         {
             _errors.Add("[SELECT] expression column alias must be defined");
@@ -980,18 +984,6 @@ namespace DaJet.Scripting
             {
                 BindColumn(in union, in identifier, in column);
             }
-            //else if (table.Expression is InsertStatement insert)
-            //{
-            //    BindColumn(in insert, in identifier, in column);
-            //}
-            //else if (table.Expression is UpdateStatement update)
-            //{
-            //    BindColumn(in update, in identifier, in column);
-            //}
-            //else if (table.Expression is DeleteStatement delete)
-            //{
-            //    BindColumn(in delete, in identifier, in column);
-            //}
         }
         private void BindColumn(in TableVariableExpression table, in string identifier, in ColumnReference column)
         {
@@ -1203,7 +1195,7 @@ namespace DaJet.Scripting
         }
         #endregion
 
-        #region "ALGORITHMIC STATEMENTS"
+        #region "ALGORITHMIC STATEMENTS - CODE FLOW CONTROL"
         private void Bind(in IfStatement node)
         {
             Bind(node.IF);
@@ -1320,86 +1312,187 @@ namespace DaJet.Scripting
         }
         #endregion
 
+        #region "SELECT STAR COLUMNS"
         private void TransformStarColumns(in SelectExpression select)
         {
             ColumnExpression column;
             List<ColumnExpression> columns = select.Columns;
-
-            int index = -1;
+            
+            Dictionary<string, int> stars = new();
 
             for (int i = 0; i < columns.Count; i++)
             {
                 column = columns[i];
 
-                if (column.Expression is StarExpression star)
+                if (column.Expression is StarExpression)
                 {
-                    index = i;
-                }
-                //else if (column.Expression is ColumnReference reference)
-                //{
-                //    if (reference.ColumnName.Equals("*", StringComparison.InvariantCulture))
-                //    {
-                //        index = i;
-                //    }
-                //}
-            }
-
-            if (index < 0) { return; }
-
-            List<ColumnExpression> stars = new();
-
-            Dictionary<string, object> tables = _scope.GetStarTables(); // table aliases ?
-
-            foreach (var item in tables)
-            {
-                string alias = item.Key;
-                object table = item.Value;
-
-                _ = _scope.TryGetTableByAlias(in alias, out object test);
-
-                if (table is EntityDefinition entity)
-                {
-                    foreach (PropertyDefinition property in entity.Properties)
+                    if (!stars.TryAdd("*", i))
                     {
-                        ColumnReference reference = new()
-                        {
-                            Identifier = property.Name //, Binding = property
-                        };
-
-                        ColumnExpression expression = new()
-                        {
-                            //Source = property,
-                            //Alias = property.Name,
-                            Expression = reference
-                        };
-
-                        // Для нормальных колонок устанавливается парсером: see Parser.column()
-                        reference.Parent = expression; // Нужно для доступа к Alias при генерации SQL
-
-                        stars.Add(expression);
+                        DuplicateStarColumnError("*");
                     }
                 }
-                else if (table is TableExpression derived)
+                else if (column.Expression is ColumnReference reference)
                 {
-                    //BindColumn(in derived, in identifier, in column);
-                }
-                else if (table is CommonTableExpression common)
-                {
-                    //BindColumn(in common, in identifier, in column);
-                }
-                else if (table is TableVariableExpression variable)
-                {
-                    // not supported
-                }
-                else if (table is TemporaryTableExpression temporary)
-                {
-                    // not supported
+                    if (reference.ColumnName.Equals("*", StringComparison.Ordinal))
+                    {
+                        if (!stars.TryAdd(reference.TableAlias, i))
+                        {
+                            DuplicateStarColumnError(reference.Identifier);
+                        }
+                    }
                 }
             }
 
-            select.Columns.RemoveAt(index);
+            if (stars.Count == 0) { return; } // star columns not found
 
-            select.Columns.InsertRange(index, stars);
+            if (stars.Count > 1) //FIXME: allow multiple aliased star columns
+            {
+                RegisterSyntaxError(Token.SELECT, "Only one star column is allowed."); return;
+            }
+
+            foreach (var star in stars)
+            {
+                string alias = star.Key == "*" ? null : star.Key;
+
+                List<object> tables = null;
+
+                if (alias is not null)
+                {
+                    if (!_scope.TryGetTableByAlias(in alias, out object target))
+                    {
+                        TableAliasIsNotFound(alias, $"{alias}.*"); return;
+                    }
+
+                    tables = new List<object>() { target };
+                }
+                else
+                {
+                    tables = _scope.GetScopedTables();
+                }
+
+                if (tables.Count == 0)
+                {
+                    RegisterBindingError(Token.SELECT, alias is null ? "*" : string.Format("{0}.*", alias));
+                }
+
+                columns = new List<ColumnExpression>();
+
+                foreach (object table in tables)
+                {
+                    if (table is EntityDefinition entity)
+                    {
+                        GetStarColumns(in entity, in alias, in columns);
+                    }
+                    else if (table is TableExpression derived)
+                    {
+                        GetStarColumns(in derived, in alias, in columns);
+                    }
+                    else if (table is CommonTableExpression common)
+                    {
+                        GetStarColumns(in common, in alias, in columns);
+                    }
+                }
+
+                if (columns.Count > 0)
+                {
+                    select.Columns.RemoveAt(star.Value);
+
+                    select.Columns.InsertRange(star.Value, columns);
+                }
+            }
         }
+        private void GetStarColumns(in EntityDefinition table, in string alias, in List<ColumnExpression> columns)
+        {
+            foreach (PropertyDefinition property in table.Properties)
+            {
+                ColumnReference reference = new()
+                {
+                    //Binding = property,
+                    Identifier = string.IsNullOrEmpty(alias)
+                        ? property.Name
+                        : string.Format("{0}.{1}", alias, property.Name)
+                };
+
+                ColumnExpression column = new()
+                {
+                    //Source = property,
+                    //Alias = property.Name,
+                    Expression = reference
+                };
+
+                // Для стандартных колонок устанавливается парсером: see Parser.column()
+                // Нужно для доступа к Alias при генерации SQL
+                reference.Parent = column;
+
+                columns.Add(column);
+            }
+        }
+        private void GetStarColumns(in CommonTableExpression table, in string alias, in List<ColumnExpression> columns)
+        {
+            if (table.Expression is SelectExpression select)
+            {
+                GetStarColumns(in select, in alias, in columns);
+            }
+            else if (table.Expression is TableUnionOperator union)
+            {
+                GetStarColumns(in union, in alias, in columns);
+            }
+        }
+        private void GetStarColumns(in TableExpression table, in string alias, in List<ColumnExpression> columns)
+        {
+            if (table.Expression is SelectExpression select)
+            {
+                GetStarColumns(in select, in alias, in columns);
+            }
+            else if (table.Expression is TableUnionOperator union)
+            {
+                GetStarColumns(in union, in alias, in columns);
+            }
+        }
+        private void GetStarColumns(in TableUnionOperator table, in string alias, in List<ColumnExpression> columns)
+        {
+            if (table.Expression1 is SelectExpression select)
+            {
+                GetStarColumns(in select, in alias, in columns);
+            }
+        }
+        private void GetStarColumns(in SelectExpression table, in string alias, in List<ColumnExpression> columns)
+        {
+            string columnName = string.Empty;
+
+            foreach (ColumnExpression source in table.Columns)
+            {
+                if (!string.IsNullOrEmpty(source.Alias))
+                {
+                    columnName = source.Alias;
+                }
+                else if (source.Expression is ColumnReference reference)
+                {
+                    columnName = reference.ColumnName;
+                }
+
+                ColumnReference target = new()
+                {
+                    //Binding = column,
+                    Identifier = string.IsNullOrEmpty(alias)
+                        ? columnName
+                        : string.Format("{0}.{1}", alias, columnName)
+                };
+
+                ColumnExpression column = new()
+                {
+                    //Source = property,
+                    //Alias = property.Name,
+                    Expression = target
+                };
+
+                // Для стандартных колонок устанавливается парсером: see Parser.column()
+                // Нужно для доступа к Alias при генерации SQL
+                target.Parent = column;
+
+                columns.Add(column);
+            }
+        }
+        #endregion
     }
 }

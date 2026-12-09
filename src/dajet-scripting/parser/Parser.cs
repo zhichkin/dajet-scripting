@@ -2847,7 +2847,7 @@ namespace DaJet.Scripting
                 return function(token, identifier); // language built-in function
             }
             
-            if (Check(Token.OpenRoundBracket)) //TODO: check UDF.TryGet !?
+            if (Check(Token.OpenRoundBracket)) //THINK: check UDF.TryGet !?
             {
                 return function(Token.UDF, identifier); // user-defined function
             }

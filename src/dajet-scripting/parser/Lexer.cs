@@ -507,6 +507,24 @@ namespace DaJet.Scripting
             {
                 AddToken(token);
             }
+            else if (test.EndsWith('.'))
+            {
+                if (test.Length == 1) // single dot identifier
+                {
+                    throw new Exception(GetErrorText("Unexpected identifier"));
+                }
+
+                if (!CheckNext('*')) // identifier.*
+                {
+                    throw new Exception(GetErrorText("Unterminated identifier"));
+                }
+
+                if (Consume()) // consume '*' character
+                {
+                    _lexeme.Append(_char);
+                    AddToken(Token.Identifier);
+                }
+            }
             else
             {
                 AddToken(Token.Identifier);

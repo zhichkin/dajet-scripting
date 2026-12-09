@@ -118,32 +118,6 @@ namespace DaJet.Scripting
             return null;
         }
 
-        public Dictionary<string, object> GetStarTables()
-        {
-            // Ищем все таблицы, доступные для поиска колонок.
-
-            Dictionary<string, object> tables = new();
-
-            Scope scope = this; // lookup current and upper scopes
-
-            while (scope is not null)
-            {
-                if (scope.Tables.Count > 0)
-                {
-                    foreach (var item in scope.Tables)
-                    {
-                        if (!tables.TryAdd(item.Key, item.Value)) //FIXME ??? По идее все таблицы уже привязаны и проверены ...
-                        {
-                            throw new InvalidOperationException($"Duplicate table name or alias [{item.Value.GetType()}: {item.Key}]");
-                        }
-                    }
-                }
-
-                scope = scope.Parent;
-            }
-
-            return tables;
-        }
         public List<object> GetScopedTables()
         {
             // Ищем все, доступные для поиска колонки, таблицы.
