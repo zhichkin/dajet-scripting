@@ -189,16 +189,23 @@ namespace DaJet.Scripting.Model
         }
         private static PropertyDefinition Infer(in FunctionExpression node)
         {
-            if (node.Token == Token.UDF)
-            {
-                throw new InvalidCastException($"DaJet functions are not implemented for SELECT clause");
-            }
+            Function function;
 
-            if (!SqlFunctions.TryGet(node.Token, out Function function))
+            if (node.Token == Token.UDF) // Built-in DaJet functions
             {
-                throw new InvalidCastException($"Unknown SQL function name: {node.Name}");
+                if (!DaJetFunctions.TryGet(node.Name, out function))
+                {
+                    throw new InvalidCastException($"Unknown UDF function name: {node.Name}");
+                }
             }
-
+            else // Built-in SQL functions
+            {
+                if (!SqlFunctions.TryGet(node.Token, out function))
+                {
+                    throw new InvalidCastException($"Unknown SQL function name: {node.Name}");
+                }
+            }
+            
             return function.InferProperty(in node);
         }
         private static PropertyDefinition Infer(in PropertyDefinition property)
@@ -239,20 +246,19 @@ namespace DaJet.Scripting.Model
             PropertyDefinition left = Infer(node.Expression1);
             PropertyDefinition right = Infer(node.Expression2);
 
+            //FIXME: <test> BETWEEN <start> AND <end>
+            //NOTE: ComparisonOperator has TryValidate method, which is invoked by the Binder class.
+            //NOTE: BETWEEN operands <start> and <end> are 'datetime', 'decimal' or 'integer' values.
+
             if (!(left.Type.IsBoolean && right.Type.IsBoolean))
             {
-                throw new InvalidCastException($"Boolean values expected [{node.Token}]");
+                throw new InvalidCastException($"[{node.Token}] Boolean values expected.");
             }
 
             return new PropertyDefinition() { Type = DataType.Boolean };
         }
         private static PropertyDefinition Infer(in ComparisonOperator node)
         {
-            PropertyDefinition left = Infer(node.Expression1);
-            PropertyDefinition right = Infer(node.Expression2);
-
-            //TODO: check if data types are comparable
-
             return new PropertyDefinition() { Type = DataType.Boolean };
         }
         private static PropertyDefinition Infer(in AdditionOperator node)

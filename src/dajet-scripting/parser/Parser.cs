@@ -2842,7 +2842,7 @@ namespace DaJet.Scripting
         {
             string identifier = Previous().Value;
 
-            if (LexerHelper.IsFunction(identifier, out Token token))
+            if (LexerHelper.IsFunction(identifier, out Token token)) // Built-in SQL functions
             {
                 return function(token, identifier); // language built-in function
             }

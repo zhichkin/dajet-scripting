@@ -28,6 +28,45 @@ namespace DaJet.Host
         public bool ReadOnlyMode { get; private set; }
         public string RootName { get; } = "scripts";
         public string RootPath { get { return Path.Combine(AppContext.BaseDirectory, RootName); } }
+        public List<string> GetFileNames(in string relativePath)
+        {
+            ArgumentNullException.ThrowIfNullOrWhiteSpace(relativePath, nameof(relativePath));
+
+            List<string> names = new();
+
+            string fullPath = relativePath;
+            
+            if (fullPath.Equals(RootName, StringComparison.OrdinalIgnoreCase))
+            {
+                fullPath = RootPath;
+            }
+            else
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    fullPath = fullPath.Replace('/', '\\');
+                }
+
+                fullPath = Path.Combine(RootPath, fullPath);
+            }
+
+            EnumerationOptions options = new()
+            {
+                MatchCasing = MatchCasing.CaseInsensitive
+            };
+
+            foreach (string catalog in Directory.EnumerateDirectories(fullPath,"*", options))
+            {
+                names.Add(Path.GetFileName(catalog));
+            }
+
+            foreach (string file in Directory.EnumerateFiles(fullPath, "*.djs", options))
+            {
+                names.Add(Path.GetFileName(file));
+            }
+
+            return names;
+        }
         public string GetScriptRelativePath(in string fullPath)
         {
             string relativePath = Path.GetRelativePath(RootPath, fullPath);

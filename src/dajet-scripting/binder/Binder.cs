@@ -362,6 +362,11 @@ namespace DaJet.Scripting
         {
             Bind(node.Expression1);
             Bind(node.Expression2);
+
+            if (!node.TryValidate(out string error))
+            {
+                _errors.Add(error);
+            }
         }
         #endregion
 

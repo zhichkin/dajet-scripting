@@ -57,7 +57,7 @@ namespace DaJet.Host
 
             //StopRunningHost();
 
-            _ = _host.RunAsync("select/star/simple.djs").ContinueWith(ShowAsyncResult);
+            //_ = _host.RunAsync("select/star/simple.djs").ContinueWith(ShowAsyncResult);
 
             //Task<object> task = _host.RunAsync("flow_control/try-finally-cancel.djs");
             //try
@@ -88,6 +88,8 @@ namespace DaJet.Host
             //watch.Stop();
             //ShowAsyncResult(task);
             //Console.WriteLine($"Elapsed {watch.ElapsedMilliseconds} ms");
+
+            TestIssue(26);
 
             Console.WriteLine("Press any key to continue ..."); _ = Console.ReadKey(true);
         }
@@ -274,6 +276,23 @@ namespace DaJet.Host
                 }
 
                 Console.WriteLine("---");
+            }
+        }
+
+        private static void TestIssue(int id)
+        {
+            string path = $"issue-{id}";
+
+            List<string> files = _host.GetFileNames(path);
+
+            foreach(string file in files)
+            {
+                //Console.WriteLine(Path.GetFileName(file));
+
+                if (Path.GetExtension(file) == ".djs")
+                {
+                    _ = _host.RunAsync($"{path}/{file}").ContinueWith(ShowAsyncResult);
+                }
             }
         }
     }
