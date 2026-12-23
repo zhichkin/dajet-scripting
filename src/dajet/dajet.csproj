@@ -219,16 +219,37 @@
     <None Update="scripts\insert\pg\simple.djs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Update="scripts\issue-26\ms-error-datetime-string.djs">
+    <None Update="scripts\issue-25\ms_count_distinct_cte.djs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Update="scripts\issue-26\pg-compare-datetime.djs">
+    <None Update="scripts\issue-25\ms_count_cte.djs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Update="scripts\issue-26\compare-entity.djs">
+    <None Update="scripts\issue-25\ms_count_distinct.djs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Update="scripts\issue-26\ms-compare-datetime.djs">
+    <None Update="scripts\issue-25\ms_count.djs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="scripts\issue-26\ms-select-in.djs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="scripts\issue-26\ms-compare-array.djs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="scripts\issue-26\ms-compare-union.djs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="scripts\issue-26\ignore\ms-error-datetime-string.djs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="scripts\issue-26\ignore\pg-compare-datetime.djs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="scripts\issue-26\ignore\compare-entity.djs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="scripts\issue-26\ignore\ms-compare-datetime.djs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Update="scripts\is_type\is_null.djs">

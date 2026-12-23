@@ -291,7 +291,11 @@ namespace DaJet.Host
 
                 if (Path.GetExtension(file) == ".djs")
                 {
-                    _ = _host.RunAsync($"{path}/{file}").ContinueWith(ShowAsyncResult);
+                    string scriptPath = $"{path}/{file}";
+
+                    _ = _host.RunAsync(scriptPath).ContinueWith(ShowAsyncResult);
+
+                    TranspileScript(in scriptPath);
                 }
             }
         }

@@ -32,7 +32,8 @@ namespace DaJet.Scripting
                 new KeyValuePair<Token, Function>(Token.NEWUUID, new PG_NEWUUID()),
                 new KeyValuePair<Token, Function>(Token.UUID1C, new PG_UUID1C()),
                 new KeyValuePair<Token, Function>(Token.DATALENGTH, new PG_DATALENGTH()),
-                new KeyValuePair<Token, Function>(Token.CHARLENGTH, new PG_CHARLENGTH())
+                new KeyValuePair<Token, Function>(Token.CHARLENGTH, new PG_CHARLENGTH()),
+                new KeyValuePair<Token, Function>(Token.COUNT, new PG_COUNT()),
             ];
             return FrozenDictionary.ToFrozenDictionary(list);
         }

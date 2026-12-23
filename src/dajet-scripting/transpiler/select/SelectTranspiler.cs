@@ -177,14 +177,6 @@ namespace DaJet.Scripting
             if (node.Expression is ColumnReference column)
             {
                 Visit(in column, in script); // ColumnReference - своя логика обработки Alias
-
-                //if (column.Token == Token.Enumeration)
-                //{
-                //    if (!string.IsNullOrEmpty(node.Alias))
-                //    {
-                //        script.Append(" AS ").Append(node.Alias);
-                //    }
-                //}
             }
             else
             {

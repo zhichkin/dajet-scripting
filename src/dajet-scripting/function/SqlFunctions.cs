@@ -17,7 +17,7 @@ namespace DaJet.Scripting
                 new KeyValuePair<Token, Function>(Token.MIN, AGGREGATE_FUNCTION),
                 new KeyValuePair<Token, Function>(Token.MAX, AGGREGATE_FUNCTION),
                 new KeyValuePair<Token, Function>(Token.AVG, AGGREGATE_FUNCTION),
-                new KeyValuePair<Token, Function>(Token.COUNT, new COUNT()),
+                new KeyValuePair<Token, Function>(Token.COUNT, new MS_COUNT()),
 
                 new KeyValuePair<Token, Function>(Token.UPPER, STRING_FUNCTION),
                 new KeyValuePair<Token, Function>(Token.LOWER, STRING_FUNCTION),

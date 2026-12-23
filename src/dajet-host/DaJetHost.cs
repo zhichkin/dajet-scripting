@@ -55,7 +55,7 @@ namespace DaJet.Host
                 MatchCasing = MatchCasing.CaseInsensitive
             };
 
-            foreach (string catalog in Directory.EnumerateDirectories(fullPath,"*", options))
+            foreach (string catalog in Directory.EnumerateDirectories(fullPath, "*", options))
             {
                 names.Add(Path.GetFileName(catalog));
             }

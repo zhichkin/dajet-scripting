@@ -86,12 +86,53 @@ namespace DaJet.Scripting.Model
         {
             error = null;
 
+            DataType left = Expression1.InferType();
+
+            if (Expression2 is TableExpression table)
+            {
+                //return true;
+
+                if (table.Expression is SelectExpression select)
+                {
+                    if (!IsComparable(left, select.Columns[0].InferType()))
+                    {
+                        error = "[IN] Values expression expected."; return false;
+                    }
+                    else
+                    {
+                        return true;
+                    }
+                }
+            }
+
             if (Expression2 is not ValuesExpression values)
             {
                 error = "[IN] Values expression expected."; return false;
             }
+            
+            if (values.Values.Count == 1 &&
+                values.Values[0] is VariableReference variable &&
+                variable.Binding is DeclareStatement declare &&
+                declare.Type.IsArray && !declare.Type.IsUnion)
+            {
+                DataType array = declare.Type;
 
-            DataType left = Expression1.InferType();
+                if (!left.IsArray && !left.IsUnion)
+                {
+                    bool comparable = (left.IsBoolean && array.IsBoolean)
+                        || ((left.IsDecimal || left.IsInteger) && (array.IsDecimal || array.IsInteger))
+                        || (left.IsDateTime && array.IsDateTime)
+                        || (left.IsString && array.IsString)
+                        || ((left.IsEntity || left.IsUuid) && (array.IsEntity || array.IsUuid));
+
+                    if (!comparable)
+                    {
+                        error = $"[IN] The values expression {array} is not comparable to {left}.";
+                    }
+
+                    return comparable;
+                }
+            }
 
             foreach (SyntaxNode value in values.Values)
             {

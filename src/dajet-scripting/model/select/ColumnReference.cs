@@ -9,7 +9,11 @@ namespace DaJet.Scripting.Model
         private string _column = string.Empty;
         private string _value = string.Empty;
         public ColumnReference() { Token = Token.Column; }
-        public ColumnExpression Parent { get; set; } // SELECT clause column expressions
+        /// <summary>
+        /// SELECT clause column expression assigned by parser.
+        /// <br>See: <see cref="Parser.column()"/></br>
+        /// </summary>
+        public ColumnExpression Parent { get; set; }
         ///<summary>Полный идентификатор колонки, например:<br/>
         ///1. Колонка [column name]<br/>
         ///2. Таблица.Колонка [table alias].[column name]<br/>
@@ -146,6 +150,198 @@ namespace DaJet.Scripting.Model
             //}
 
             //return identity;
+        }
+
+        /// <summary>
+        /// Метод аналогичен <see cref="SelectTranspiler.Visit(in ColumnReference, in System.Text.StringBuilder)"/>
+        /// </summary>
+        public PropertyDefinition PrepareTranspilation()
+        {
+            if (Binding is PropertyDefinition property) // Прямой источник данных
+            {
+                return TranspileTableColumn(in property);
+            }
+            
+            if (Binding is ColumnExpression derived) // Наследуемый источник данных
+            {
+                if (derived.Source is not null) 
+                {
+                    return TranspileDerivedColumn(derived.Source);
+                }
+
+                // CASE, константа, параметр, функция или выражение
+                return TranspileDerivedExpression(in derived);
+            }
+            
+            if (Binding is Entity value) // enumeration value
+            {
+                return TranspileConstantValue(value);
+            }
+
+            return null; // column reference is not bound to data source
+        }
+        private PropertyDefinition TranspileTableColumn(in PropertyDefinition source)
+        {
+            PropertyDefinition property = new()
+            {
+                Name = source.Name,
+                Type = source.Type,
+                Purpose = source.Purpose
+            };
+
+            string name;
+            ColumnDefinition column;
+            List<ColumnDefinition> columns = source.Columns;
+
+            for (int i = 0; i < columns.Count; i++)
+            {
+                column = columns[i];
+
+                name = string.IsNullOrEmpty(TableAlias)
+                    ? column.Name
+                    : string.Format("{0}.{1}", TableAlias, column.Name);
+
+                if (Parent is ColumnExpression parent) // SELECT clause column
+                {
+                    string alias = string.IsNullOrEmpty(parent.Alias) ? source.Name : parent.Alias;
+
+                    if (columns.Count == 1) // single column
+                    {
+                        name = string.Format("{0} AS {1}", name, alias);
+                    }
+                    else // multiple columns
+                    {
+                        name = string.Format("{0} AS {1}_{2}", name, alias, column.Purpose.GetSuffix());
+                    }
+                }
+
+                property.Columns.Add(new ColumnDefinition()
+                {
+                    Name = name,
+                    Type = column.Type,
+                    Purpose = column.Purpose
+                });
+            }
+
+            return property;
+        }
+        private PropertyDefinition TranspileDerivedColumn(in PropertyDefinition source)
+        {
+            PropertyDefinition property = new()
+            {
+                Name = source.Name,
+                Type = source.Type,
+                Purpose = source.Purpose
+            };
+
+            ColumnDefinition column;
+            List<ColumnDefinition> columns = source.Columns;
+
+            for (int i = 0; i < columns.Count; i++)
+            {
+                column = columns[i];
+
+                string name;
+                string alias = null;
+
+                if (Parent is ColumnExpression parent) // SELECT clause column
+                {
+                    alias = parent.Alias;
+                }
+
+                if (columns.Count == 1) // single column
+                {
+                    name = Identifier;
+
+                    if (!string.IsNullOrEmpty(alias))
+                    {
+                        name = string.Format("{0} AS {1}", name, alias);
+                    }
+                }
+                else // multiple columns
+                {
+                    name = string.Format("{0}_{1}", Identifier, column.Purpose.GetSuffix());
+
+                    if (!string.IsNullOrEmpty(alias))
+                    {
+                        name = string.Format("{0} AS {1}_{2}", name, alias, column.Purpose.GetSuffix());
+                    }
+                }
+
+                property.Columns.Add(new ColumnDefinition()
+                {
+                    Name = name,
+                    Type = column.Type,
+                    Purpose = column.Purpose
+                });
+            }
+
+            return property;
+        }
+        private PropertyDefinition TranspileDerivedExpression(in ColumnExpression derived)
+        {
+            //NOTE: Должно возвращать простое значение (одна колонка)
+
+            //TODO: Выражение CASE может возвращать свойства объектов составного типа (несколько полей).
+            // Плюс следует учитывать (не реализовано) специфичную для 1С операцию "расширения типа",
+            // когда CASE возвращает разные типы данных в THEN и ELSE, они образуют составной тип данных.
+
+            PropertyDefinition property = new()
+            {
+                Name = Identifier,
+                Type = DataType.Undefined, // derived.InferType()
+                Purpose = PropertyPurpose.Property
+            };
+
+            string name = Identifier;
+
+            if (Parent is ColumnExpression parent) // SELECT clause column
+            {
+                if (!string.IsNullOrEmpty(parent.Alias))
+                {
+                    name = string.Format("{0} AS {1}", name, parent.Alias);
+                }
+            }
+            
+            property.Columns.Add(new ColumnDefinition()
+            {
+                Name = name,
+                Type = DataType.Undefined, // derived.InferType()
+                Purpose = ColumnPurpose.Value
+            });
+
+            return property;
+        }
+        private PropertyDefinition TranspileConstantValue(Entity value)
+        {
+            PropertyDefinition property = new()
+            {
+                Name = Identifier,
+                Purpose = PropertyPurpose.Property
+            };
+
+            // Значения перечислений хранятся в метаданных в формате 1С, а не базы данных
+
+            Guid uuid = UuidConverter.CONVERT_UUID_1C_TO_DB(value);
+
+            string name = $"0x{Convert.ToHexStringLower(uuid.ToByteArray())}";
+
+            if (Parent is ColumnExpression parent) // SELECT clause column
+            {
+                if (!string.IsNullOrEmpty(parent.Alias))
+                {
+                    name = string.Format("{0} AS {1}", name, parent.Alias);
+                }
+            }
+            
+            property.Columns.Add(new ColumnDefinition()
+            {
+                Name = name,
+                Type = DataType.Uuid(),
+                Purpose = ColumnPurpose.Value
+            });
+
+            return property;
         }
     }
 }
