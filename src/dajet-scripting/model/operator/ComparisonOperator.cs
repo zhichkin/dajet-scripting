@@ -7,17 +7,17 @@ namespace DaJet.Scripting.Model
         public Token Modifier { get; set; } // NOT, ALL, ANY
         public SyntaxNode Expression1 { get; set; }
         public SyntaxNode Expression2 { get; set; }
-
+        
         internal bool TryValidate(out string error)
         {
             error = null;
 
-            if (Token == Token.IS) // IS NULL или IS <type>
+            if (Token == Token.IS)
             {
-                return TryValidate_IS(out error); //FIXME: always returns true (not implemented)
+                return true; /// IS [NOT] NULL или IS <type> <see cref="TypeReference"/>
             }
 
-            if (Token == Token.IN)
+            if (Token == Token.IN || Modifier == Token.ALL || Modifier == Token.ANY)
             {
                 return TryValidate_IN(out error);
             }
@@ -34,8 +34,15 @@ namespace DaJet.Scripting.Model
 
             // Обычные операторы сравнения: ==, !=, >, >=, <, <=
 
-            DataType left = Expression1.InferType();
-            DataType right = Expression2.InferType();
+            if (!Expression1.TryInfer(out DataType left, out error))
+            {
+                return false;
+            }
+
+            if (!Expression2.TryInfer(out DataType right, out error))
+            {
+                return false;
+            }
 
             if (!IsComparable(left, right))
             {
@@ -64,85 +71,56 @@ namespace DaJet.Scripting.Model
             if (left.IsUnion || right.IsUnion)
             {
                 return (left.IsBoolean && right.IsBoolean)
-                    || ((left.IsDecimal || left.IsInteger) && (right.IsDecimal || right.IsInteger))
+                    || (left.IsNumeric && right.IsNumeric) // decimal || integer
                     || (left.IsDateTime && right.IsDateTime)
                     || (left.IsString && right.IsString)
-                    || (left.IsEntity && right.IsEntity);
+                    || (left.IsEntity && right.IsEntity); // uuid is not supported
             }
 
             return left.Equals(right)
-                || ((left.IsDecimal || left.IsInteger) && (right.IsDecimal || right.IsInteger))
-                || ((left.IsEntity || left.IsUuid) && (right.IsEntity || right.IsUuid));
-        }
-        internal bool TryValidate_IS(out string error)
-        {
-            error = null;
-
-            //TODO: Comparison operator IS validation
-
-            return error is null;
+                || (left.IsNumeric && right.IsNumeric) // decimal || integer
+                || ((left.IsEntity || left.IsUuid) && (right.IsEntity || right.IsUuid)); // uuid is supported in this case
         }
         internal bool TryValidate_IN(out string error)
         {
             error = null;
-
-            DataType left = Expression1.InferType();
-
-            if (Expression2 is TableExpression table)
-            {
-                //return true;
-
-                if (table.Expression is SelectExpression select)
-                {
-                    if (!IsComparable(left, select.Columns[0].InferType()))
-                    {
-                        error = "[IN] Values expression expected."; return false;
-                    }
-                    else
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            if (Expression2 is not ValuesExpression values)
-            {
-                error = "[IN] Values expression expected."; return false;
-            }
             
-            if (values.Values.Count == 1 &&
-                values.Values[0] is VariableReference variable &&
-                variable.Binding is DeclareStatement declare &&
-                declare.Type.IsArray && !declare.Type.IsUnion)
+            if (!Expression1.TryInfer(out DataType left, out error))
             {
-                DataType array = declare.Type;
-
-                if (!left.IsArray && !left.IsUnion)
-                {
-                    bool comparable = (left.IsBoolean && array.IsBoolean)
-                        || ((left.IsDecimal || left.IsInteger) && (array.IsDecimal || array.IsInteger))
-                        || (left.IsDateTime && array.IsDateTime)
-                        || (left.IsString && array.IsString)
-                        || ((left.IsEntity || left.IsUuid) && (array.IsEntity || array.IsUuid));
-
-                    if (!comparable)
-                    {
-                        error = $"[IN] The values expression {array} is not comparable to {left}.";
-                    }
-
-                    return comparable;
-                }
+                return false;
             }
 
-            foreach (SyntaxNode value in values.Values)
+            if (!Expression2.TryInfer(out DataType right, out error))
             {
-                DataType right = value.InferType();
-
-                if (!IsComparable(left, right))
-                {
-                    error = $"[IN] The values expression contains a value, which is not comparable to {left}."; break;
-                }
+                return false; // TableExpression или ValuesExpression
             }
+
+            DataType test = right;
+
+            if (test.IsArray) // <expression> IN (@array)
+            {
+                test = test.GetArrayItem();
+            }
+
+            if (!IsComparable(left, test))
+            {
+                error = $"[IN] Types '{left}' and '{right}' are not comparable.";
+            }
+
+            //THINK: validate each item of values expression ?!
+            // <expression> IN (<scalar1>, ... , <scalarN>)
+            //if (Expression2 is ValuesExpression values)
+            //{
+            //    foreach (SyntaxNode value in values.Values)
+            //    {
+            //        DataType item = value.InferType();
+            //
+            //        if (!IsComparable(left, item))
+            //        {
+            //            error = $"[IN] The values expression contains a value, which is not comparable to {left}."; break;
+            //        }
+            //    }
+            //}
 
             return error is null;
         }
@@ -150,8 +128,15 @@ namespace DaJet.Scripting.Model
         {
             error = null;
 
-            DataType left = Expression1.InferType();
-            DataType right = Expression2.InferType();
+            if (!Expression1.TryInfer(out DataType left, out error))
+            {
+                return false;
+            }
+
+            if (!Expression2.TryInfer(out DataType right, out error))
+            {
+                return false;
+            }
 
             if (left.IsArray || right.IsArray)
             {
@@ -177,22 +162,32 @@ namespace DaJet.Scripting.Model
                 error = "[BETWEEN] Operator AND missing."; return false;
             }
 
-            DataType test = Expression1.InferType();
+            if (!Expression1.TryInfer(out DataType test, out error))
+            {
+                return false;
+            }
 
             // <test> BETWEEN <start> AND <end>
             // <test> BETWEEN <start> AND <end> OR <column> = <value>
             // (<test> BETWEEN <start> AND <end>) AND <column> = <value>
             // <test> BETWEEN <start> AND <end> AND <column> = <value>
             // <test> BETWEEN <start> AND <end> AND (<column> = <value>)
-            
+
             while (and.Expression1 is BinaryOperator between)
             {
                 and = between; // Always AND operator
             }
-
-            DataType start = and.Expression1.InferType();
-            DataType end = and.Expression2.InferType();
             
+            if (!and.Expression1.TryInfer(out DataType start, out error))
+            {
+                return false;
+            }
+
+            if (!and.Expression2.TryInfer(out DataType end, out error))
+            {
+                return false;
+            }
+
             if (test.IsArray || start.IsArray || end.IsArray)
             {
                 error = "[BETWEEN] Array operands are not supported.";
@@ -201,13 +196,23 @@ namespace DaJet.Scripting.Model
             {
                 error = "[BETWEEN] Union operands are not supported.";
             }
+            else if (test.IsObject || start.IsObject || end.IsObject)
+            {
+                error = "[BETWEEN] Object operands are not supported.";
+            }
+
+            if (error is not null)
+            {
+                return false;
+            }
 
             bool comparable = (test.IsDateTime && start.IsDateTime && end.IsDateTime)
-                || ((test.IsInteger || test.IsDecimal) && (start.IsInteger || start.IsDecimal) && (end.IsInteger || end.IsDecimal));
+                || (test.IsNumeric && start.IsNumeric && end.IsNumeric) // decimal || integer
+                || (test.IsString && start.IsString && end.IsString);
 
             if (!comparable)
             {
-                error = "[BETWEEN] All operands must be datetime or numeric values.";
+                error = "[BETWEEN] All operands must be datetime, numeric or string values.";
             }
             
             return error is null;

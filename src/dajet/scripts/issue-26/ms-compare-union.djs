@@ -12,6 +12,7 @@ USE 'MS_TEST'
     FROM Справочник.Тестовый
    WHERE Ссылка = UUIDDB('50e7ec5b-fb90-11f1-9a01-88b1112c8f17')
      AND СоставнойМногоСсылок = @Ссылка
+     AND Ссылка IS NOT NULL
 END
 
 IF NOT ROW_COUNT() = 1 THEN THROW '[ERROR] Сравнение union' END

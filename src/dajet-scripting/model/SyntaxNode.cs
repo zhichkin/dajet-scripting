@@ -10,6 +10,28 @@ namespace DaJet.Scripting.Model
             return $"{Token}: {GetType()}";
         }
 
+        ///<summary>Вспомогательный метод, перехватывающий InvalidCastException.</summary>
+        public bool TryInfer(out DataType type, out string error)
+        {
+            error = null;
+            type = DataType.Undefined;
+
+            try
+            {
+                type = InferType();
+            }
+            catch (InvalidCastException invalid)
+            {
+                error = invalid.Message;
+            }
+            catch (Exception exception)
+            {
+                error = exception.Message; // На всякий случай
+            }
+
+            return error is null;
+        }
+
         ///<summary>Выводит тип данных выражения, представленного данным узлом синтаксического дерева.</summary>
         public DataType InferType()
         {
@@ -47,9 +69,10 @@ namespace DaJet.Scripting.Model
             else if (node is MultiplyOperator multiply) { return Infer(in multiply); }
             else if (node is CaseExpression _case) { return Infer(in _case); }
             else if (node is TableExpression table) { return Infer(in table); }
+            else if (node is ValuesExpression values) { return Infer(in values); }
             else if (node is TypeReference type) { return Infer(in type); }
-
-            throw new FormatException($"Unknown expression type: {node.GetType()}");
+            
+            throw new InvalidCastException($"Unknown expression type: {node.GetType()}");
         }
         private static PropertyDefinition Infer(in ColumnExpression node)
         {
@@ -302,6 +325,20 @@ namespace DaJet.Scripting.Model
             //}
         }
 
+        private static PropertyDefinition Infer(in ValuesExpression node)
+        {
+            // <expression> IN (@array)
+            // <expression> IN (<scalar1>, ... , <scalarN>)
+
+            SyntaxNode value = node.Values.FirstOrDefault();
+
+            if (value is null)
+            {
+                throw new InvalidCastException("Values expression is empty");
+            }
+
+            return Infer(in value);
+        }
         private static PropertyDefinition Infer(in TableExpression table)
         {
             return Infer(GetFirstColumnExpression(in table));
