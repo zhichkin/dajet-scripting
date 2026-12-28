@@ -271,16 +271,7 @@ namespace DaJet.Scripting
                 }
                 else if (value is int int32)
                 {
-                    if (input is FunctionExpression function && function.Name == nameof(TYPEOF))
-                    {
-                        Span<byte> buffer = _buffer.AsSpan(0, 4);
-                        BinaryPrimitives.WriteInt32BigEndian(buffer, int32);
-                        command.Parameters.AddWithValue(name, buffer.ToArray());
-                    }
-                    else
-                    {
-                        command.Parameters.AddWithValue(name, int32);
-                    }
+                    command.Parameters.AddWithValue(name, int32);
                 }
                 else if (value is long int64)
                 {
@@ -329,6 +320,13 @@ namespace DaJet.Scripting
                     {
                         command.Parameters.AddWithValue(name, union.GetEntity().Identity.ToByteArray());
                     }
+                }
+                else if (value is DataType type) // TYPEOF function
+                {
+                    int typeCode = type.TypeCode;
+                    Span<byte> buffer = _buffer.AsSpan(0, 4);
+                    BinaryPrimitives.WriteInt32BigEndian(buffer, typeCode);
+                    command.Parameters.AddWithValue(name, buffer.ToArray());
                 }
                 else if (value is List<bool> array_boolean)
                 {

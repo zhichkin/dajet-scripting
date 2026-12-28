@@ -53,6 +53,11 @@ namespace DaJet.Scripting.Model
         }
         private static bool IsComparable(DataType left, DataType right)
         {
+            if (left.IsUndefined || right.IsUndefined)
+            {
+                return false;
+            }
+
             if (left.IsArray || right.IsArray)
             {
                 return false;
@@ -62,24 +67,20 @@ namespace DaJet.Scripting.Model
             {
                 return false;
             }
-
-            if (left.IsUndefined || right.IsUndefined)
-            {
-                return false; // One or both operands have the NULL value
-            }
-
+            
             if (left.IsUnion || right.IsUnion)
             {
-                return (left.IsBoolean && right.IsBoolean)
+                return (left.IsType || right.IsType) // TYPEOF function
+                    || (left.IsBoolean && right.IsBoolean)
                     || (left.IsNumeric && right.IsNumeric) // decimal || integer
                     || (left.IsDateTime && right.IsDateTime)
                     || (left.IsString && right.IsString)
-                    || (left.IsEntity && right.IsEntity); // uuid is not supported
+                    || ((left.IsEntity || left.IsUuid) && (right.IsEntity || right.IsUuid)); // implicit conversion
             }
 
             return left.Equals(right)
                 || (left.IsNumeric && right.IsNumeric) // decimal || integer
-                || ((left.IsEntity || left.IsUuid) && (right.IsEntity || right.IsUuid)); // uuid is supported in this case
+                || ((left.IsEntity || left.IsUuid) && (right.IsEntity || right.IsUuid)); // implicit conversion
         }
         internal bool TryValidate_IN(out string error)
         {

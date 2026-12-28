@@ -96,24 +96,11 @@ namespace DaJet.Scripting
                 }
                 else if (value is int integer)
                 {
-                    if (input is FunctionExpression function && function.Name == nameof(TYPEOF))
+                    command.Parameters.Add(new NpgsqlParameter<int>()
                     {
-                        Span<byte> buffer = _buffer.AsSpan(0, 4);
-                        BinaryPrimitives.WriteInt32BigEndian(buffer, integer);
-                        command.Parameters.Add(new NpgsqlParameter<byte[]>()
-                        {
-                            TypedValue = buffer.ToArray(),
-                            NpgsqlDbType = NpgsqlDbType.Bytea
-                        });
-                    }
-                    else
-                    {
-                        command.Parameters.Add(new NpgsqlParameter<int>()
-                        {
-                            TypedValue = integer,
-                            NpgsqlDbType = NpgsqlDbType.Integer
-                        });
-                    }
+                        TypedValue = integer,
+                        NpgsqlDbType = NpgsqlDbType.Integer
+                    });
                 }
                 else if (value is long bigint)
                 {
@@ -205,6 +192,17 @@ namespace DaJet.Scripting
                             NpgsqlDbType = NpgsqlDbType.Bytea
                         });
                     }
+                }
+                else if (value is DataType type) // TYPEOF function
+                {
+                    int typeCode = type.TypeCode;
+                    Span<byte> buffer = _buffer.AsSpan(0, 4);
+                    BinaryPrimitives.WriteInt32BigEndian(buffer, typeCode);
+                    command.Parameters.Add(new NpgsqlParameter<byte[]>()
+                    {
+                        TypedValue = buffer.ToArray(),
+                        NpgsqlDbType = NpgsqlDbType.Bytea
+                    });
                 }
                 else if (value is List<bool> array_boolean)
                 {

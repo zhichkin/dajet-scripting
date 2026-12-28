@@ -56,7 +56,7 @@ namespace DaJet.Scripting
 
             return string.Empty;
         }
-        private static int TYPEOF(in ExpressionInterpreter context, in FunctionExpression node)
+        private static DataType TYPEOF(in ExpressionInterpreter context, in FunctionExpression node)
         {
             SyntaxNode parameter = node.Parameters[0];
 
@@ -64,14 +64,14 @@ namespace DaJet.Scripting
 
             if (value is Entity entity)
             {
-                return entity.TypeCode;
+                return DataType.Type(entity.TypeCode);
             }
             else if (value is Union union && union.Tag == UnionTag.Entity)
             {
-                return union.GetEntity().TypeCode;
+                return DataType.Type(union.GetEntity().TypeCode);
             }
 
-            return 0;
+            return DataType.Type();
         }
         private static Guid UUIDOF(in ExpressionInterpreter context, in FunctionExpression node)
         {

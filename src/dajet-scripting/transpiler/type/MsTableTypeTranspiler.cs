@@ -1,4 +1,5 @@
-﻿using DaJet.Metadata;
+﻿using DaJet.Data;
+using DaJet.Metadata;
 using DaJet.Scripting.Model;
 using DaJet.TypeSystem;
 using System.Text;
@@ -9,6 +10,7 @@ namespace DaJet.Scripting
     {
         private StringBuilder _script;
         private MetadataProvider _provider;
+        public override DataSourceType Dialect { get { return DataSourceType.SqlServer; } }
         public override bool TryTranspile(in SyntaxNode statement, in MetadataProvider provider, out string error)
         {
             ArgumentNullException.ThrowIfNull(provider, nameof(provider));

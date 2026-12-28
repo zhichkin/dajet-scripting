@@ -993,6 +993,15 @@ namespace DaJet.Scripting
                     }
                 }
             }
+            else if (node.Name == nameof(UUIDDB)) // implicit conversion: uuid -> entity
+            {
+                setter(tag, new ScalarExpression() { Token = Token.Binary, Literal = "0x08" });
+
+                if (map.TryGetValue(ColumnPurpose.Identity, out ComparisonOperator comparison))
+                {
+                    setter(comparison, node);
+                }
+            }
         }
     }
 }

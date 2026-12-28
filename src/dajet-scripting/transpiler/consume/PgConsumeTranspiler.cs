@@ -1,4 +1,5 @@
-﻿using DaJet.Metadata;
+﻿using DaJet.Data;
+using DaJet.Metadata;
 using DaJet.Scripting.Model;
 using DaJet.TypeSystem;
 using System.Text;
@@ -9,6 +10,7 @@ namespace DaJet.Scripting
     {
         private MetadataProvider _provider;
         private ConsumeStatement _statement;
+        public override DataSourceType Dialect { get { return DataSourceType.PostgreSql; } }
         public override void Visit(in SyntaxNode expression, in StringBuilder script)
         {
             throw new NotImplementedException();

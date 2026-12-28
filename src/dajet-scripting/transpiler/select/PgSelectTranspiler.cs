@@ -1,4 +1,5 @@
-﻿using DaJet.Scripting.Model;
+﻿using DaJet.Data;
+using DaJet.Scripting.Model;
 using DaJet.TypeSystem;
 using System.Reflection;
 using System.Text;
@@ -7,6 +8,7 @@ namespace DaJet.Scripting
 {
     public sealed class PgSelectTranspiler : SelectTranspiler
     {
+        public override DataSourceType Dialect { get { return DataSourceType.PostgreSql; } }
         protected override string GetNextParameterName()
         {
             return string.Format("${0}", GetParametersCount() + 1);

@@ -7,7 +7,7 @@ namespace DaJet.Scripting
     {
         public override DataType GetReturnType(in FunctionExpression node)
         {
-            return DataType.Integer();
+            return DataType.Type();
         }
     }
 }

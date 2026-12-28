@@ -1,20 +1,25 @@
-﻿using DaJet.Scripting.Model;
+﻿using DaJet.Data;
+using DaJet.Scripting.Model;
 using DaJet.TypeSystem;
 using System.Text;
 
 namespace DaJet.Scripting
 {
-    internal sealed class MS_COUNT : Function
+    internal sealed class COUNT : Function
     {
         private const string FORMAT_TYPE = "COUNT(DISTINCT CASE WHEN {0} = {1} THEN {2} END)";
-        private const string FORMAT_TREF_RREF = "COUNT(DISTINCT {0} + {1})";
-        private const string FORMAT_TYPE_TREF_RREF = "COUNT(DISTINCT CASE WHEN {0} = 0x08 THEN {1} + {2} END)";
+        private const string FORMAT_TREF_RREF = "COUNT(DISTINCT {0} {1} {2})"; // _TRef + _RRef
+        private const string FORMAT_TYPE_TREF_RREF = "COUNT(DISTINCT CASE WHEN {0} = {1} THEN {2} {3} {4} END)"; // _TYEP = 0x08 THEN _TRef + _RRef
+        private static readonly List<string> MS_TAGS = new() { "+", "0x01", "0x02", "0x03", "0x04", "0x05", "0x08" };
+        private static readonly List<string> PG_TAGS = new() { "||", "E'\\\\x01'::bytea", "E'\\\\x02'::bytea", "E'\\\\x03'::bytea", "E'\\\\x04'::bytea", "E'\\\\x05'::bytea", "E'\\\\x08'::bytea" };
         public override DataType GetReturnType(in FunctionExpression node)
         {
             return DataType.Integer(); //TODO: COUNT_BIG -> DataType.Integer(8)
         }
         public override void Transpile(in SqlTranspiler statement, in FunctionExpression node, in StringBuilder script)
         {
+            DataSourceType dialect = statement.Dialect;
+
             if (node.Token != Token.COUNT)
             {
                 throw new InvalidOperationException($"[COUNT] Wrong SQL function name: {node.Name}.");
@@ -68,7 +73,7 @@ namespace DaJet.Scripting
             }
             else // Колонка таблицы, табличного выражения или общего табличного выражения
             {
-                TranspileColumn(in column, (node.Modifier == Token.DISTINCT), in script);
+                TranspileColumn(in column, (node.Modifier == Token.DISTINCT), in script, dialect);
             }
 
             if (node.Over is not null)
@@ -82,7 +87,7 @@ namespace DaJet.Scripting
         /// <summary>
         /// Метод аналогичен <see cref="SelectTranspiler.Visit(in ColumnReference, in StringBuilder)"/>
         /// </summary>
-        private static void TranspileColumn(in ColumnReference node, bool distinct, in StringBuilder script)
+        private static void TranspileColumn(in ColumnReference node, bool distinct, in StringBuilder script, DataSourceType dialect)
         {
             PropertyDefinition source = node.PrepareTranspilation();
 
@@ -93,14 +98,14 @@ namespace DaJet.Scripting
 
             if (source.Columns.Count == 1)
             {
-                TranspileSingleColumn(in source, distinct, in script);
+                TranspileSingleColumn(in source, distinct, in script, dialect);
             }
             else
             {
-                TranspileUnionColumn(in source, distinct, in script);
+                TranspileUnionColumn(in source, distinct, in script, dialect);
             }
         }
-        private static void TranspileSingleColumn(in PropertyDefinition source, bool distinct, in StringBuilder script)
+        private static void TranspileSingleColumn(in PropertyDefinition source, bool distinct, in StringBuilder script, DataSourceType dialect)
         {
             ColumnDefinition column = source.GetColumnByPurpose(ColumnPurpose.Value);
 
@@ -120,7 +125,7 @@ namespace DaJet.Scripting
 
             script.Append(column.Name).Append(')');
         }
-        private static void TranspileUnionColumn(in PropertyDefinition source, bool distinct, in StringBuilder script)
+        private static void TranspileUnionColumn(in PropertyDefinition source, bool distinct, in StringBuilder script, DataSourceType dialect)
         {
             // Последовательность колонок гарантируется библиотекой DaJet.Metadata:
             // _TYPE - может отсутствовать, тогда используется только (_TRef + _RRef)
@@ -130,6 +135,8 @@ namespace DaJet.Scripting
             // _S    - может отсутствовать, используется только в сочетании с _TYPE
             // _TRef - может отсутствовать, тогда используется (_TYPE + _RRef)
             // _RRef - может отсутствовать, используется только в сочетании с (_TYPE + _RRef) или (_TRef + _RRef)
+
+            List<string> tags = dialect == DataSourceType.PostgreSql ? PG_TAGS : MS_TAGS;
 
             if (!distinct)
             {
@@ -156,44 +163,44 @@ namespace DaJet.Scripting
 
             foreach (ColumnDefinition column in columns)
             {
-                if (column.Purpose == ColumnPurpose.Tag)
+                if (column.Purpose == ColumnPurpose.Tag) // "0x01"
                 {
                     tag = column;
-                    expressions.Add(string.Format(FORMAT_TYPE, tag.Name, "0x01", "0x01"));
+                    expressions.Add(string.Format(FORMAT_TYPE, tag.Name, tags[1], tags[1]));
                 }
-                else if (column.Purpose == ColumnPurpose.Boolean)
+                else if (column.Purpose == ColumnPurpose.Boolean) // "0x02"
                 {
-                    expressions.Add(string.Format(FORMAT_TYPE, tag.Name, "0x02", column.Name));
+                    expressions.Add(string.Format(FORMAT_TYPE, tag.Name, tags[2], column.Name));
                 }
-                else if (column.Purpose == ColumnPurpose.Numeric)
+                else if (column.Purpose == ColumnPurpose.Numeric) // "0x03"
                 {
-                    expressions.Add(string.Format(FORMAT_TYPE, tag.Name, "0x03", column.Name));
+                    expressions.Add(string.Format(FORMAT_TYPE, tag.Name, tags[3], column.Name));
                 }
-                else if (column.Purpose == ColumnPurpose.DateTime)
+                else if (column.Purpose == ColumnPurpose.DateTime) // "0x04"
                 {
-                    expressions.Add(string.Format(FORMAT_TYPE, tag.Name, "0x04", column.Name));
+                    expressions.Add(string.Format(FORMAT_TYPE, tag.Name, tags[4], column.Name));
                 }
-                else if (column.Purpose == ColumnPurpose.String)
+                else if (column.Purpose == ColumnPurpose.String) // "0x05"
                 {
-                    expressions.Add(string.Format(FORMAT_TYPE, tag.Name, "0x05", column.Name));
+                    expressions.Add(string.Format(FORMAT_TYPE, tag.Name, tags[5], column.Name));
                 }
-                else if (column.Purpose == ColumnPurpose.TypeCode)
+                else if (column.Purpose == ColumnPurpose.TypeCode) // "0x08"
                 {
                     tref = column;
                 }
-                else if (column.Purpose == ColumnPurpose.Identity)
+                else if (column.Purpose == ColumnPurpose.Identity) // "0x08"
                 {
                     if (tag is null)
                     {
-                        expressions.Add(string.Format(FORMAT_TREF_RREF, tref.Name, column.Name));
+                        expressions.Add(string.Format(FORMAT_TREF_RREF, tref.Name, tags[0], column.Name));
                     }
                     else if (tref is null)
                     {
-                        expressions.Add(string.Format(FORMAT_TYPE, tag.Name, "0x08", column.Name));
+                        expressions.Add(string.Format(FORMAT_TYPE, tag.Name, tags[6], column.Name));
                     }
                     else
                     {
-                        expressions.Add(string.Format(FORMAT_TYPE_TREF_RREF, tag.Name, tref.Name, column.Name));
+                        expressions.Add(string.Format(FORMAT_TYPE_TREF_RREF, tag.Name, tags[6], tref.Name, tags[0], column.Name));
                     }
                 }
             }
@@ -204,43 +211,3 @@ namespace DaJet.Scripting
         }
     }
 }
-
-//ВЫБРАТЬ КОЛИЧЕСТВО(РАЗЛИЧНЫЕ *) КАК COUNT ИЗ Справочник.Тестовый
-//Ошибка синтаксиса (!)
-
-//ВЫБРАТЬ КОЛИЧЕСТВО(РАЗЛИЧНЫЕ СоставнойПлюсСсылка) КАК COUNT ИЗ Справочник.Тестовый
-//SELECT
-//CAST((COUNT(DISTINCT CASE WHEN T1._Fld69_TYPE = 0x01 THEN 0x01 END)
-//+ COUNT(DISTINCT CASE WHEN T1._Fld69_TYPE = 0x02 THEN T1._Fld69_L END)
-//+ COUNT(DISTINCT CASE WHEN T1._Fld69_TYPE = 0x03 THEN T1._Fld69_N END)
-//+ COUNT(DISTINCT CASE WHEN T1._Fld69_TYPE = 0x04 THEN T1._Fld69_T END)
-//+ COUNT(DISTINCT CASE WHEN T1._Fld69_TYPE = 0x05 THEN T1._Fld69_S END)
-//+ COUNT(DISTINCT CASE WHEN T1._Fld69_TYPE = 0x08 THEN T1._Fld69_RRRef END)) AS NUMERIC(12))
-//FROM dbo._Reference53 T1
-
-//ВЫБРАТЬ КОЛИЧЕСТВО(РАЗЛИЧНЫЕ СоставнойТолькоСсылки) КАК COUNT ИЗ Справочник.Тестовый
-//SELECT
-//CAST((COUNT(DISTINCT CASE WHEN T1._Fld71_TYPE = 0x01 THEN 0x01 END) + COUNT(DISTINCT CASE WHEN T1._Fld71_TYPE = 0x08 THEN T1._Fld71_RTRef + T1._Fld71_RRRef END)) AS NUMERIC(12))
-//FROM dbo._Reference53 T1
-
-//ВЫБРАТЬ КОЛИЧЕСТВО(СоставнойТолькоСсылки) КАК COUNT ИЗ Справочник.Тестовый
-//SELECT
-//CAST(COUNT_BIG(T1._Fld71_TYPE) AS NUMERIC(12))
-//FROM dbo._Reference53 T1
-
-//ВЫБРАТЬ КОЛИЧЕСТВО(СоставнойПлюсСсылка) КАК COUNT ИЗ Справочник.Тестовый
-//SELECT
-//CAST(COUNT_BIG(T1._Fld69_TYPE) AS NUMERIC(12))
-//FROM dbo._Reference53 T1
-
-// ***
-
-//ВЫБРАТЬ КОЛИЧЕСТВО(Регистратор) КАК COUNT ИЗ РегистрНакопления.РегистрНакопления1
-//SELECT
-//CAST(COUNT_BIG(T1._RecorderTRef) AS NUMERIC(12))
-//FROM dbo._AccumRg74 T1
-
-//ВЫБРАТЬ КОЛИЧЕСТВО(РАЗЛИЧНЫЕ Регистратор) КАК COUNT ИЗ РегистрНакопления.РегистрНакопления1
-//SELECT
-//CAST(COUNT(DISTINCT T1._RecorderTRef + T1._RecorderRRef) AS NUMERIC(12))
-//FROM dbo._AccumRg74 T1

@@ -1,4 +1,5 @@
-﻿using DaJet.Metadata;
+﻿using DaJet.Data;
+using DaJet.Metadata;
 using DaJet.Scripting.Model;
 using DaJet.TypeSystem;
 using System.Text;
@@ -11,6 +12,7 @@ namespace DaJet.Scripting
         private EntityDefinition _target;
         private InsertStatement _statement;
         private int _parameterOrdinal;
+        public override DataSourceType Dialect { get { return _provider.DataSource; } }
         public override void Visit(in SyntaxNode statement, in StringBuilder script)
         {
             throw new NotImplementedException();
@@ -42,7 +44,7 @@ namespace DaJet.Scripting
 
             _statement.Dialect = _provider.DataSource;
 
-            if (_statement.Dialect == Data.DataSourceType.PostgreSql)
+            if (_statement.Dialect == DataSourceType.PostgreSql)
             {
                 _parameterOrdinal = 1;
             }
@@ -83,7 +85,7 @@ namespace DaJet.Scripting
 
                 if (statement.TryGetMapping(property.Name, out ColumnExpression map))
                 {
-                    if (_statement.Dialect == Data.DataSourceType.PostgreSql)
+                    if (_statement.Dialect == DataSourceType.PostgreSql)
                     {
                         PgTranspileParameters(in property, in map, in columnNames, in listOfValues);
                     }
@@ -94,7 +96,7 @@ namespace DaJet.Scripting
                 }
                 else
                 {
-                    if (_statement.Dialect == Data.DataSourceType.PostgreSql)
+                    if (_statement.Dialect == DataSourceType.PostgreSql)
                     {
                         PgTranspileDefaults(in property, in columnNames, in listOfValues);
                     }
@@ -115,7 +117,7 @@ namespace DaJet.Scripting
         {
             string parameterName;
 
-            if (_statement.Dialect == Data.DataSourceType.PostgreSql)
+            if (_statement.Dialect == DataSourceType.PostgreSql)
             {
                 parameterName = string.Format("${0}", _parameterOrdinal);
             }
@@ -143,7 +145,7 @@ namespace DaJet.Scripting
             Function function;
             StringBuilder sql = new();
 
-            if (_statement.Dialect == Data.DataSourceType.SqlServer)
+            if (_statement.Dialect == DataSourceType.SqlServer)
             {
                 if (SqlFunctions.TryGet(node.Token, out function))
                 {
