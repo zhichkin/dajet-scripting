@@ -203,7 +203,7 @@ namespace DaJet.Scripting
             }
             else if (node.Token == Token.Uuid)
             {
-                script.Append($"CAST(E'\\\\x{LexerHelper.GetUuidHexLiteral(new Guid(node.Literal))}' AS bytea)");
+                script.Append($"E'\\\\x{Convert.ToHexString(new Guid(node.Literal).ToByteArray())}'::bytea");
             }
             else if (node.Token == Token.Binary || node.Literal.StartsWith("0x"))
             {
@@ -222,7 +222,7 @@ namespace DaJet.Scripting
             }
             else if (node.Token == Token.Entity) // implicit cast to uuid
             {
-                script.Append($"CAST(E'\\\\x{LexerHelper.GetUuidHexLiteral(Entity.Parse(node.Literal).Identity)}' AS bytea)");
+                script.Append($"E'\\\\x{Convert.ToHexString(Entity.Parse(node.Literal).Identity.ToByteArray())}'::bytea");
             }
             else // Number
             {
@@ -314,9 +314,11 @@ namespace DaJet.Scripting
             {
                 return;
             }
-
-            script.Append($"E'\\\\x{LexerHelper.GetUuidHexLiteral(value.Identity)}'::bytea");
             
+            Guid uuid = UuidConverter.CONVERT_UUID_1C_TO_DB(value.Identity);
+            
+            script.Append($"E'\\\\x{Convert.ToHexString(uuid.ToByteArray())}'::bytea");
+
             if (node.Parent is ColumnExpression parent) // SELECT clause column
             {
                 if (!string.IsNullOrEmpty(parent.Alias))

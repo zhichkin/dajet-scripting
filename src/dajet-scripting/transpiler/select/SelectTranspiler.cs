@@ -297,7 +297,9 @@ namespace DaJet.Scripting
                 return;
             }
 
-            script.Append($"0x{LexerHelper.GetUuidHexLiteral(value.Identity)}");
+            Guid uuid = UuidConverter.CONVERT_UUID_1C_TO_DB(value.Identity);
+
+            script.Append($"0x{Convert.ToHexString(uuid.ToByteArray())}");
 
             if (node.Parent is ColumnExpression parent) // SELECT clause column
             {
@@ -706,11 +708,11 @@ namespace DaJet.Scripting
             }
             else if (node.Token == Token.Uuid)
             {
-                script.Append($"0x{LexerHelper.GetUuidHexLiteral(new Guid(node.Literal))}");
+                script.Append($"0x{Convert.ToHexString(new Guid(node.Literal).ToByteArray())}");
             }
             else if (node.Token == Token.Entity) // implicit cast to uuid
             {
-                script.Append($"0x{LexerHelper.GetUuidHexLiteral(Entity.Parse(node.Literal).Identity)}");
+                script.Append($"0x{Convert.ToHexString(Entity.Parse(node.Literal).Identity.ToByteArray())}");
             }
             else // Number | Binary
             {

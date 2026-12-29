@@ -89,7 +89,7 @@ namespace DaJet.Host
             //ShowAsyncResult(task);
             //Console.WriteLine($"Elapsed {watch.ElapsedMilliseconds} ms");
 
-            TestIssue(26);
+            TestIssue(28);
 
             Console.WriteLine("Press any key to continue ..."); _ = Console.ReadKey(true);
         }
@@ -206,16 +206,16 @@ namespace DaJet.Host
         private static void TranspileScript(in string scriptPath)
         {
             DataObject parameters = new();
-            parameters.SetValue("database", "MS_TEST");
-            parameters.SetValue("boolean", true);
-            parameters.SetValue("decimal", 1.23M);
-            parameters.SetValue("integer", 123);
-            parameters.SetValue("datetime", new DateTime(2026, 8, 1, 12, 34, 56));
-            parameters.SetValue("string", "Это текст");
-            parameters.SetValue("binary", new byte[] { 0x00, 0x00, 0x00, 0x01 });
-            parameters.SetValue("uuid", new Guid("11112222-3333-4444-5555-666677778888"));
-            parameters.SetValue("entity", new Entity(111, new Guid("22222222-3333-4444-5555-666677778888")));
-            parameters.SetValue("array", new List<string>() { "a", "b", "c" });
+            //parameters.SetValue("database", "MS_TEST");
+            //parameters.SetValue("boolean", true);
+            //parameters.SetValue("decimal", 1.23M);
+            //parameters.SetValue("integer", 123);
+            //parameters.SetValue("datetime", new DateTime(2026, 8, 1, 12, 34, 56));
+            //parameters.SetValue("string", "Это текст");
+            //parameters.SetValue("binary", new byte[] { 0x00, 0x00, 0x00, 0x01 });
+            //parameters.SetValue("uuid", new Guid("11112222-3333-4444-5555-666677778888"));
+            //parameters.SetValue("entity", new Entity(111, new Guid("22222222-3333-4444-5555-666677778888")));
+            //parameters.SetValue("array", new List<string>() { "a", "b", "c" });
 
             if (!_host.TryGetOrCreate(in scriptPath, in parameters, out Script script, out string error))
             {

@@ -774,6 +774,21 @@ namespace DaJet.Scripting
                     });
                 }
             }
+            else if (node.Token == Token.Uuid) // implicit conversion: uuid -> entity
+            {
+                Guid uuid = new(node.Literal);
+
+                setter(tag, new ScalarExpression() { Token = Token.Binary, Literal = "0x08" });
+
+                if (map.TryGetValue(ColumnPurpose.Identity, out ComparisonOperator identity))
+                {
+                    setter(identity, new ScalarExpression()
+                    {
+                        Token = Token.Binary,
+                        Literal = $"0x{Convert.ToHexString(uuid.ToByteArray())}"
+                    });
+                }
+            }
             else
             {
                 throw new InvalidCastException($"[ComparisonOperatorTransformer] unsupported literal '{node.Literal}'");
@@ -848,21 +863,15 @@ namespace DaJet.Scripting
                     setter(_string, node);
                 }
             }
-            
-            //else if (type.IsUuid)
-            //{
-            //    setter(tag, new ScalarExpression() { Token = Token.Binary, Literal = "0x08" });
+            else if (type.IsUuid) // implicit conversion: uuid -> entity
+            {
+                setter(tag, new ScalarExpression() { Token = Token.Binary, Literal = "0x08" });
 
-            //    if (map.TryGetValue(ColumnPurpose.Identity, out ComparisonOperator uuid))
-            //    {
-            //        setter(uuid, new FunctionExpression()
-            //        {
-            //            Token = Token.UDF,
-            //            Name = nameof(UUIDOF),
-            //            Parameters = { node }
-            //        });
-            //    }
-            //}
+                if (map.TryGetValue(ColumnPurpose.Identity, out ComparisonOperator uuid))
+                {
+                    setter(uuid, node);
+                }
+            }
         }
         private void Transform(in MemberAccessExpression node, in Dictionary<ColumnPurpose, ComparisonOperator> map, Action<ComparisonOperator, SyntaxNode> setter)
         {
@@ -933,21 +942,15 @@ namespace DaJet.Scripting
                     setter(_string, node);
                 }
             }
+            else if (type.IsUuid) // implicit conversion: uuid -> entity
+            {
+                setter(tag, new ScalarExpression() { Token = Token.Binary, Literal = "0x08" });
 
-            //else if (type.IsUuid)
-            //{
-            //    setter(tag, new ScalarExpression() { Token = Token.Binary, Literal = "0x08" });
-
-            //    if (map.TryGetValue(ColumnPurpose.Identity, out ComparisonOperator uuid))
-            //    {
-            //        setter(uuid, new FunctionExpression()
-            //        {
-            //            Token = Token.UDF,
-            //            Name = nameof(UUIDOF),
-            //            Parameters = { node }
-            //        });
-            //    }
-            //}
+                if (map.TryGetValue(ColumnPurpose.Identity, out ComparisonOperator uuid))
+                {
+                    setter(uuid, node);
+                }
+            }
         }
         private void Transform(in FunctionExpression node, in Dictionary<ColumnPurpose, ComparisonOperator> map, Action<ComparisonOperator, SyntaxNode> setter)
         {
@@ -955,6 +958,7 @@ namespace DaJet.Scripting
             // 1. СоставнойТип = TYPEOF(NULL)   - проверка _TYPE = 0x01
             // 2. СоставнойТип = TYPEOF(entity) - извлечение кода типа ссылки
             // 3. СоставнойТип = UUIDOF(entity) - извлечение идентификатора ссылки
+            // 4. СоставнойТип = UUIDDB(entity) - преобразование формата uuid из 1С в БД
 
             if (!map.TryGetValue(ColumnPurpose.Tag, out ComparisonOperator tag))
             {

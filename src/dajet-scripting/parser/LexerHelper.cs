@@ -248,19 +248,5 @@
 
             return token.ToString();
         }
-        internal static string GetUuidHexLiteral(Guid uuid)
-        {
-            string value = uuid.ToString("N");
-
-            return string.Concat(
-                value.AsSpan(16, 16),
-                value.AsSpan(12, 4),
-                value.AsSpan(8, 4),
-                value.AsSpan(0, 8));
-
-            // SqlServer return $"0x{value}";
-
-            // PostgreSql return $"CAST(E'\\\\x{value}' AS bytea)";
-        }
     }
 }
