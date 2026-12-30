@@ -46,7 +46,18 @@ namespace DaJet.Scripting.Model
 
             if (!IsComparable(left, right))
             {
-                error = $"[{Token}] Types '{left}' and '{right}' are not comparable.";
+                if (left.IsType) //TODO: Implement ToString for DataType.IsType in DaJet.TypeSystem library.
+                {
+                    error = $"[{Token}] Types 'type' and '{right}' are not comparable.";
+                }
+                else if (right.IsType)
+                {
+                    error = $"[{Token}] Types '{left}' and 'type' are not comparable.";
+                }
+                else
+                {
+                    error = $"[{Token}] Types '{left}' and '{right}' are not comparable.";
+                }
             }
 
             return error is null;
@@ -98,7 +109,7 @@ namespace DaJet.Scripting.Model
 
             DataType test = right;
 
-            if (test.IsArray) // <expression> IN (@array)
+            if (right.IsArray) // <expression> IN (@array)
             {
                 test = test.GetArrayItem();
             }
@@ -108,20 +119,35 @@ namespace DaJet.Scripting.Model
                 error = $"[IN] Types '{left}' and '{right}' are not comparable.";
             }
 
-            //THINK: validate each item of values expression ?!
-            // <expression> IN (<scalar1>, ... , <scalarN>)
-            //if (Expression2 is ValuesExpression values)
-            //{
-            //    foreach (SyntaxNode value in values.Values)
-            //    {
-            //        DataType item = value.InferType();
-            //
-            //        if (!IsComparable(left, item))
-            //        {
-            //            error = $"[IN] The values expression contains a value, which is not comparable to {left}."; break;
-            //        }
-            //    }
-            //}
+            if (right.IsArray)
+            {
+                return true; // success
+            }
+            
+            if (Expression2 is ValuesExpression list) // <expression> IN (<value_1>, ... , <value_N>)
+            {
+                List<SyntaxNode> values = list.Values;
+
+                if (values.Count > 1000) // it's too much =)
+                {
+                    error = "[IN] The values expression contains too many values."; return false;
+                }
+
+                foreach (SyntaxNode value in values)
+                {
+                    if (!value.TryInfer(out test, out error))
+                    {
+                        return false;
+                    }
+
+                    if (!IsComparable(left, test))
+                    {
+                        error = $"[IN] The values expression contains a value of type {test}, which is not comparable to {left}.";
+
+                        return false;
+                    }
+                }
+            }
 
             return error is null;
         }

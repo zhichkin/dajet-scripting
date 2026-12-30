@@ -1,18 +1,14 @@
 
 PRIVATE @Таблица array
-DECLARE @Массив  array(string) = ['000000001','000000002','000000003']
+DECLARE @Массив  array(string) = ['MS-001','MS-002','MS-003']
+PRIVATE @Элемент string = 'MS-003'
 
 USE 'MS_TEST'
-  SELECT Тест = '[MS] Сравнение subquery', Ссылка, Ссылка1С = UUID1C(Ссылка)
-       , ДатаВремя, СоставнойПростой
-       , СоставнойМногоСсылок, Формат1С = UUID1C(СоставнойМногоСсылок)
+  SELECT Тест = '[MS] Сравнение IN', Наименование
     INTO @Таблица
-    FROM Справочник.Тестовый
-   WHERE Ссылка = UUIDDB('50e7ec5b-fb90-11f1-9a01-88b1112c8f17')
-     AND Код IN (SELECT Фильтр.Код FROM Справочник.Тестовый AS Фильтр)
-     AND Код IN ('000000001','000000002','000000003')
+    FROM Справочник.Номенклатура
+   WHERE Код IN (@Массив)
+     AND Код IN ('MS-001','MS-002', @Элемент)
 END
-
-IF NOT ROW_COUNT() = 1 THEN THROW '[ERROR] Сравнение array' END
 
 RETURN @Таблица

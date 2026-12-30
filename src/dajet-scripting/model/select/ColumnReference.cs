@@ -1,4 +1,5 @@
-﻿using DaJet.TypeSystem;
+﻿using DaJet.Data;
+using DaJet.TypeSystem;
 
 namespace DaJet.Scripting.Model
 {
@@ -155,7 +156,7 @@ namespace DaJet.Scripting.Model
         /// <summary>
         /// Метод аналогичен <see cref="SelectTranspiler.Visit(in ColumnReference, in System.Text.StringBuilder)"/>
         /// </summary>
-        public PropertyDefinition PrepareTranspilation()
+        public PropertyDefinition PrepareTranspilation(DataSourceType dialect)
         {
             if (Binding is PropertyDefinition property) // Прямой источник данных
             {
@@ -175,7 +176,7 @@ namespace DaJet.Scripting.Model
             
             if (Binding is Entity value) // enumeration value
             {
-                return TranspileConstantValue(value);
+                return TranspileConstantValue(value, dialect);
             }
 
             return null; // column reference is not bound to data source
@@ -312,7 +313,7 @@ namespace DaJet.Scripting.Model
 
             return property;
         }
-        private PropertyDefinition TranspileConstantValue(Entity value)
+        private PropertyDefinition TranspileConstantValue(Entity value, DataSourceType dialect)
         {
             PropertyDefinition property = new()
             {
@@ -324,7 +325,9 @@ namespace DaJet.Scripting.Model
 
             Guid uuid = UuidConverter.CONVERT_UUID_1C_TO_DB(value);
 
-            string name = $"0x{Convert.ToHexStringLower(uuid.ToByteArray())}";
+            string name = (dialect == DataSourceType.PostgreSql)
+                ? $"E'\\\\x{Convert.ToHexStringLower(uuid.ToByteArray())}'::bytea"
+                : $"0x{Convert.ToHexStringLower(uuid.ToByteArray())}"; // MS SQL Server
 
             if (Parent is ColumnExpression parent) // SELECT clause column
             {

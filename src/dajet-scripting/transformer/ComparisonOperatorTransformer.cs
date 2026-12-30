@@ -263,6 +263,57 @@ namespace DaJet.Scripting
                     }
                 }
 
+                if (comparison.Expression2 is FunctionExpression func && func.Name == nameof(UUIDDB))
+                {
+                    if (map.TryGetValue(ColumnPurpose.Identity, out _))
+                    {
+                        return; // Регистратор = UUIDDB(<uuid_1c>)
+                    }
+
+                    ThrowUnableToCompareException(comparison.Expression1, comparison.Expression2);
+                }
+
+                if (comparison.Expression2 is ScalarExpression uuid && uuid.Token == Token.Uuid)
+                {
+                    if (map.TryGetValue(ColumnPurpose.Identity, out _))
+                    {
+                        return; // Регистратор = 'uuid-literal'
+                    }
+
+                    ThrowUnableToCompareException(comparison.Expression1, comparison.Expression2);
+                }
+
+                if (comparison.Expression2 is VariableReference variable &&
+                    variable.Binding is DeclareStatement declare && declare.Type.IsUuid)
+                {
+                    if (map.TryGetValue(ColumnPurpose.Identity, out _))
+                    {
+                        return; // Регистратор = @uuid
+                    }
+
+                    ThrowUnableToCompareException(comparison.Expression1, comparison.Expression2);
+                }
+
+                if (comparison.Expression2 is MemberAccessExpression member)
+                {
+                    if (!member.TryInfer(out DataType type, out _))
+                    {
+                        ThrowUnableToCompareException(comparison.Expression1, comparison.Expression2);
+                    }
+
+                    if (!type.IsUuid || type.IsArray)
+                    {
+                        ThrowUnableToCompareException(comparison.Expression1, comparison.Expression2);
+                    }
+
+                    if (map.TryGetValue(ColumnPurpose.Identity, out _))
+                    {
+                        return; // Регистратор = @object.Uuid
+                    }
+
+                    ThrowUnableToCompareException(comparison.Expression1, comparison.Expression2);
+                }
+
                 if (comparison.Expression2 is not TypeReference) //NOTE: Special case: <union> IS <type>
                 {
                     ThrowUnableToCompareException(comparison.Expression1, comparison.Expression2);

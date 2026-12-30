@@ -89,7 +89,7 @@ namespace DaJet.Host
             //ShowAsyncResult(task);
             //Console.WriteLine($"Elapsed {watch.ElapsedMilliseconds} ms");
 
-            TestIssue(28);
+            TestIssue(29);
 
             Console.WriteLine("Press any key to continue ..."); _ = Console.ReadKey(true);
         }

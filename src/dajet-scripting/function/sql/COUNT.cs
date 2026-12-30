@@ -1,6 +1,7 @@
 ﻿using DaJet.Data;
 using DaJet.Scripting.Model;
 using DaJet.TypeSystem;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace DaJet.Scripting
@@ -55,9 +56,9 @@ namespace DaJet.Scripting
             }
             else if (star is not null)
             {
-                script.Append("COUNT(*)"); return;
+                script.Append("COUNT(*)"); TranspileOverClause(in statement, in node, in script); return;
             }
-
+            
             if (parameter is not ColumnReference column)
             {
                 script.Append("COUNT").Append('(');
@@ -76,12 +77,7 @@ namespace DaJet.Scripting
                 TranspileColumn(in column, (node.Modifier == Token.DISTINCT), in script, dialect);
             }
 
-            if (node.Over is not null)
-            {
-                script.Append(' ');
-
-                statement.Visit(node.Over, in script);
-            }
+            TranspileOverClause(in statement, in node, in script);
         }
 
         /// <summary>
@@ -89,7 +85,7 @@ namespace DaJet.Scripting
         /// </summary>
         private static void TranspileColumn(in ColumnReference node, bool distinct, in StringBuilder script, DataSourceType dialect)
         {
-            PropertyDefinition source = node.PrepareTranspilation();
+            PropertyDefinition source = node.PrepareTranspilation(dialect);
 
             if (source is null)
             {
@@ -208,6 +204,17 @@ namespace DaJet.Scripting
             script.Append('(');
             script.Append(string.Join(" + ", expressions));
             script.Append(')');
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void TranspileOverClause(in SqlTranspiler statement, in FunctionExpression node, in StringBuilder script)
+        {
+            if (node.Over is not null)
+            {
+                script.Append(' ');
+
+                statement.Visit(node.Over, in script);
+            }
         }
     }
 }
