@@ -46,23 +46,12 @@ namespace DaJet.Scripting.Model
 
             if (!IsComparable(left, right))
             {
-                if (left.IsType) //TODO: Implement ToString for DataType.IsType in DaJet.TypeSystem library.
-                {
-                    error = $"[{Token}] Types 'type' and '{right}' are not comparable.";
-                }
-                else if (right.IsType)
-                {
-                    error = $"[{Token}] Types '{left}' and 'type' are not comparable.";
-                }
-                else
-                {
-                    error = $"[{Token}] Types '{left}' and '{right}' are not comparable.";
-                }
+                error = $"[{Token}] Types '{left}' and '{right}' are not comparable.";
             }
 
             return error is null;
         }
-        private static bool IsComparable(DataType left, DataType right)
+        private static bool IsComparable(DataType left, DataType right) //FIXME: Перенести в библиотеку DaJet.TypeSystem !?
         {
             if (left.IsUndefined || right.IsUndefined)
             {
