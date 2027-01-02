@@ -85,48 +85,63 @@ namespace DaJet.Scripting.Model
         internal bool TryValidate_IN(out string error)
         {
             error = null;
-            
+
             if (!Expression1.TryInfer(out DataType left, out error))
             {
                 return false;
             }
 
-            if (!Expression2.TryInfer(out DataType right, out error))
-            {
-                return false; // TableExpression или ValuesExpression
-            }
-
-            DataType test = right;
-
-            if (right.IsArray) // <expression> IN (@array)
-            {
-                test = test.GetArrayItem();
-            }
-
-            if (!IsComparable(left, test))
-            {
-                error = $"[IN] Types '{left}' and '{right}' are not comparable.";
-            }
-
-            if (right.IsArray)
-            {
-                return true; // success
-            }
-            
-            if (Expression2 is ValuesExpression list) // <expression> IN (<value_1>, ... , <value_N>)
+            if (Expression2 is ValuesExpression list) // <expression> IN (@array) | <expression> IN (<value_1>, ... , <value_N>)
             {
                 List<SyntaxNode> values = list.Values;
+
+                if (values.Count == 0)
+                {
+                    error = "[IN] The values expression is empty."; return false;
+                }
 
                 if (values.Count > 1000) // it's too much =)
                 {
                     error = "[IN] The values expression contains too many values."; return false;
                 }
 
-                foreach (SyntaxNode value in values)
+                if (values.Count == 1)
                 {
-                    if (!value.TryInfer(out test, out error))
+                    if (!values[0].TryInfer(out DataType right, out error))
                     {
                         return false;
+                    }
+
+                    DataType item = right;
+
+                    if (right.IsArray) // <expression> IN (@array)
+                    {
+                        item = right.GetArrayItem();
+
+                        if (item.IsUnion && !item.IsEntityUnion)
+                        {
+                            error = $"[IN] Array of union type '{right}' is not supported."; return false;
+                        }
+                    }
+
+                    if (!IsComparable(left, item))
+                    {
+                        error = $"[IN] Types '{left}' and '{right}' are not comparable."; return false;
+                    }
+
+                    return true;
+                }
+
+                foreach (SyntaxNode value in values)
+                {
+                    if (!value.TryInfer(out DataType test, out error))
+                    {
+                        return false;
+                    }
+
+                    if (test.IsArray)
+                    {
+                        error = "[IN] Array operand must be the only element in the IN list."; return false;
                     }
 
                     if (!IsComparable(left, test))
@@ -136,9 +151,23 @@ namespace DaJet.Scripting.Model
                         return false;
                     }
                 }
+
+                return true;
             }
 
-            return error is null;
+            // <expression> IN (SELECT ...) / <expression> <op> ALL|ANY (SELECT ...)
+
+            if (!Expression2.TryInfer(out DataType subquery, out error))
+            {
+                return false;
+            }
+
+            if (!IsComparable(left, subquery))
+            {
+                error = $"[IN] Types '{left}' and '{subquery}' are not comparable."; return false;
+            }
+
+            return true;
         }
         internal bool TryValidate_LIKE(out string error)
         {
