@@ -278,7 +278,7 @@ namespace DaJet.Scripting
 
                     if (definition is not null && definition.Type.IsString)
                     {
-                        parameter += "::mvarchar";
+                        parameter += definition.Type.IsArray ? "::mvarchar[]" : "::mvarchar";
                     }
                 }
             }
@@ -373,15 +373,20 @@ namespace DaJet.Scripting
 
             if (node.Token == Token.IN && node.Expression2 is ValuesExpression values)
             {
+                if (values.Values.Count == 0)
+                {
+                    throw new InvalidOperationException("[IN] The values expression is empty.");
+                }
+
                 script.Append('(');
 
-                SyntaxNode value = values.Values[0];
-
-                if (value is VariableReference variable &&
-                    variable.Binding is DeclareStatement declare &&
-                    declare.Type.IsArray)
+                if (values.Values.Count == 1
+                    && values.Values[0].TryInfer(out DataType itemType, out _)
+                    && itemType.IsArray)
                 {
                     //NOTE: alternative : <expression> = ANY ($array::mvarchar[])
+
+                    SyntaxNode value = values.Values[0];
 
                     script.Append("SELECT unnest(");
 
@@ -393,7 +398,12 @@ namespace DaJet.Scripting
                 {
                     for (int i = 0; i < values.Values.Count; i++)
                     {
-                        value = values.Values[i];
+                        SyntaxNode value = values.Values[i];
+
+                        if (value.TryInfer(out DataType valueType, out _) && valueType.IsArray)
+                        {
+                            throw new NotSupportedException("[IN] Array operand must be the only element in the IN list.");
+                        }
 
                         if (i > 0) { script.Append(", "); }
 
